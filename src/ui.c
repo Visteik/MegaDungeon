@@ -113,3 +113,143 @@ UICommand ui_get_input(void){
 void ui_shutdown(void){
     printf("\nСпасибо за игру!\n");
 }
+
+
+
+/* =========================
+   ВРЕМЕННОЕ ИГРОВОЕ ПОЛЕ
+   ========================= */
+
+void ui_draw_game_placeholder(unsigned int turn, Position playerPosition, unsigned int floorNumber)
+{
+    ui_clear();
+
+    printf("====================================\n");
+    printf("          MEGA DUNGEON              \n");
+    printf("====================================\n");
+
+    printf("Ход: %u\n", turn);
+    printf("Этаж: %u\n", floorNumber);
+    printf("Координаты: Х=%d Y=%d \n\n", playerPosition.x, playerPosition.y);
+
+    for (int y = 0; y < UI_TEST_MAP_HEIGHT; y++){
+        for (int x = 0; x < UI_TEST_MAP_WIDTH; x++){
+            if (x == playerPosition.x && y == playerPosition.y){
+                putchar('@');
+            }
+            else if (x == 0 || x == UI_TEST_MAP_WIDTH - 1 || 
+                y == 0 || y == UI_TEST_MAP_HEIGHT - 1){
+                    putchar('#');
+            }
+            else if (x == UI_TEST_MAP_WIDTH - 2 && y == UI_TEST_MAP_HEIGHT -2){
+                putchar('>');
+            }
+            else{
+                putchar('.');
+            }
+        }
+        putchar('\n');
+    }
+
+    if (playerPosition.x == UI_TEST_MAP_WIDTH - 2 
+        && playerPosition.y == UI_TEST_MAP_HEIGHT - 2){
+            printf("\n Вы стоите на лестницу. Нажмите E для спуска\n");
+        }
+
+    printf("\n@ - Рыцарь\n");
+    printf("# - Стена\n");
+    printf(". - Пол\n");
+    printf("> - Лестница\n");
+
+    printf("\nУПРАВЛЕНИЕ:\n");
+    printf("W A S D - Движение\n");
+    printf("E - Взаимодействие\n");
+    printf("I - Инвентарь\n");
+    printf("C - Характеристики\n");
+    printf("M - Карта подземелья\n");
+    printf("B - Назад\n");
+    printf("ESC - Главное меню\n");
+}
+
+/* =========================
+   ВРЕМЕННЫЙ ИНВЕНТАРЬ
+   ========================= */
+
+void ui_draw_inventory_placeholder(void)
+{
+    ui_clear();
+
+    printf("====================================\n");
+    printf("             ИНВЕНТАРЬ              \n");
+    printf("====================================\n\n");
+
+    printf("Инвентарь пока пуст.\n");
+    printf("Подключение модуля предметов будет позже.\n");
+}
+
+/* =========================
+   ВРЕМЕННЫЕ ХАРАКТЕРИСТИКИ
+   ========================= */
+
+void ui_draw_stats_placeholder(void)
+{
+    ui_clear();
+
+    printf("====================================\n");
+    printf("          ХАРАКТЕРИСТИКИ            \n");
+    printf("====================================\n\n");
+
+    printf("Персонаж пока не подключен.\n");
+    printf("Здесь будут отображаться:\n");
+    printf("- Здоровье\n");
+    printf("- Уровень\n");
+    printf("- Опыт\n");
+    printf("- Урон\n");
+    printf("- Защита\n");
+}
+
+/* =========================
+   ВРЕМЕННАЯ КАРТА ПОДЗЕМЕЛЬЯ
+   ========================= */
+
+void ui_draw_dungeon_map_placeholder(void)
+{
+    ui_clear();
+
+    printf("====================================\n");
+    printf("          КАРТА ПОДЗЕМЕЛЬЯ          \n");
+    printf("====================================\n\n");
+
+    printf("       Этаж 3 (будущий)\n");
+    printf("             |\n");
+    printf("       Этаж 2 (будущий)\n");
+    printf("             |\n");
+    printf("       Этаж 1 (текущий)\n\n");
+}
+
+/* =========================
+   ВЫВОД СООБЩЕНИЯ
+   ========================= */
+
+void ui_show_message(const char *message)
+{
+    if (message == NULL)
+        return;
+
+    printf("\n%s\n", message);
+    fflush(stdout);
+}
+
+/* =========================
+   ОЖИДАНИЕ ENTER
+   ========================= */
+
+void ui_wait_for_enter(void)
+{
+    char input[8];
+
+    printf("\nНажмите Enter для продолжения...");
+    fflush(stdout);
+
+    (void)fgets(input, sizeof(input), stdin);
+}

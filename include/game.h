@@ -7,7 +7,14 @@
    Полное определение добавим после появления
    структур Player и Dungeon.
 */
-typedef struct Game Game;
+typedef struct{
+    GameState state;
+    unsigned int turn;
+    bool isRunning;
+    Position playerPosition;
+
+    unsigned int testFloor;
+} Game;
 
 /* Инициализация игры.
    Возвращает false при ошибке.

@@ -22,6 +22,7 @@
 
 #define MAX_NAME_LENGTH 32
 
+
 /* =========================
    ТИПЫ КЛЕТОК КАРТЫ
    ========================= */
@@ -30,7 +31,8 @@ typedef enum {
     TILE_WALL,
     TILE_FLOOR,
     TILE_DOOR,
-    TILE_STAIRS_DOWN
+    TILE_STAIRS_DOWN,
+    TILE_STAIRS_UP
 } TileType;
 
 /* =========================

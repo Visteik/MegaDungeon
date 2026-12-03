@@ -2,7 +2,8 @@
 #define UI_H
 
 #include <common.h>
-
+#define UI_TEST_MAP_WIDTH 12
+#define UI_TEST_MAP_HEIGHT 7
 // Команды игрока
 
 typedef enum{
@@ -40,4 +41,23 @@ UIMenuChoice ui_get_menu_choice(void); //	Получение выбора мен
 UICommand ui_get_input(void); //Получение команды игрока
 
 void ui_shutdown(void); //	Завершение работы интерфейса
+
+void ui_draw_elevator_menu()
+
+
+/* Временные экраны для тестирования игры */
+void ui_draw_game_placeholder(unsigned int turn, 
+                        Position playerPosition, 
+                        unsigned int floorNumber);
+void ui_draw_inventory_placeholder(void);
+void ui_draw_stats_placeholder(void);
+void ui_draw_dungeon_map_placeholder(void);
+
+/* Вспомогательные функции интерфейса */
+void ui_show_message(const char *message);
+void ui_wait_for_enter(void);
+
+
+
+
 #endif
