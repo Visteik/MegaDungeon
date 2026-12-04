@@ -45,11 +45,16 @@ void game_start(Game *game){
                             ui_show_message("Сохранений нет");
                             ui_wait_for_enter();
                             break;
+                        case UI_MENU_EXIT:
+                            game->state = GAME_EXIT;
+                            game->isRunning = false;
+                            break;
                         case UI_MENU_INVALID:        
                         default:
                             ui_show_message("неверный выбор");
                             ui_wait_for_enter();
                             break;
+                        
                     }
                     break;    
                 

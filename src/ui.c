@@ -102,7 +102,7 @@ UICommand ui_get_input(void){
                 return UI_CMD_BACK;
 
             case 27:
-                return UI_CMD_EXIT;
+                return UI_CMD_BACK;
 
             default:
                 return UI_CMD_NONE;
