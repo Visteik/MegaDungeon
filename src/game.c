@@ -4,11 +4,6 @@
 #include <string.h>
 
 
-
-
-
-
-
 /* Инициализация игры.
    Возвращает false при ошибке.
 */
@@ -43,6 +38,8 @@ void game_start(Game *game){
                         case UI_MENU_NEW_GAME:
                             game->turn = 0;
                             game->state = GAME_PLAYING;
+                            game->playerPosition.x = 2;
+                            game->playerPosition.y = 2;
                             break;
                         case UI_MENU_CONTINUE:
                             ui_show_message("Сохранений нет");
@@ -92,10 +89,16 @@ void game_start(Game *game){
 void game_update(Game *game){
     if (game == NULL) return;
 
-    ui_draw_game_placeholder(game->turn, game->playerPosition, game->testFloor);
+    ui_draw_game_placeholder(
+        game->turn, 
+        game->playerPosition,
+        game->testFloor);
+
+       
 
     UICommand command = ui_get_input();
     bool turnSpent = game_process_action(game, command);
+
     if (turnSpent){
         game_next_turn(game);
         game_check_state(game);
@@ -180,6 +183,7 @@ bool game_process_action(Game *game, UICommand command){
             game->state = GAME_EXIT;
             game->isRunning = false;
             return false;
+
         case UI_CMD_NONE:
         default:
         
