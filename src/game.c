@@ -78,6 +78,7 @@ void game_start(Game *game){
                     game->state = GAME_MENU;
                     break;                    
             case GAME_EXIT:
+                    game->state = GAME_EXIT;
                     game->isRunning = false;
                     break;
             default:
@@ -112,6 +113,7 @@ bool game_process_action(Game *game, UICommand command){
         case UI_CMD_MOVE_DOWN:
         case UI_CMD_MOVE_LEFT:
         case UI_CMD_MOVE_RIGHT:
+        {
             Position nextPosition = game->playerPosition;
             switch (command){
                 case UI_CMD_MOVE_UP:
@@ -129,17 +131,18 @@ bool game_process_action(Game *game, UICommand command){
                 default:
                     return false;
             }
+        
             if (nextPosition.x <= 0 || 
             nextPosition.x >= UI_TEST_MAP_WIDTH - 1||
             nextPosition.y <= 0 ||
-            nextPosition.y >= UI_TEST_MAP_WIDTH -1){
+            nextPosition.y >= UI_TEST_MAP_HEIGHT -1){
                 ui_show_message("Вы упрелись в стену!");
                 ui_wait_for_enter();
                 return false;
             }
             game->playerPosition = nextPosition;
             return true;
-
+        }
         case UI_CMD_INTERACT:
             if (game->playerPosition.x == UI_TEST_MAP_WIDTH - 2 &&
                 game->playerPosition.y == UI_TEST_MAP_HEIGHT - 2)

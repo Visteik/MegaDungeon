@@ -42,7 +42,7 @@ UICommand ui_get_input(void); //Получение команды игрока
 
 void ui_shutdown(void); //	Завершение работы интерфейса
 
-void ui_draw_elevator_menu()
+void ui_draw_elevator_menu();
 
 
 /* Временные экраны для тестирования игры */
