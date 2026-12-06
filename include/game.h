@@ -2,6 +2,7 @@
 #define GAME_H
 
 #include "ui.h"
+#include "dungeon.h"
 
 /* Главная структура игры.
    Полное определение добавим после появления
@@ -11,9 +12,10 @@ typedef struct{
     GameState state;
     unsigned int turn;
     bool isRunning;
+
     Position playerPosition;
 
-    unsigned int testFloor;
+    Dungeon dungeon;
 } Game;
 
 /* Инициализация игры.

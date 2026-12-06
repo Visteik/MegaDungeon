@@ -1,5 +1,7 @@
 #include "ui.h"
 #include "game.h"
+#include "dungeon.h" 
+#include "map.h" 
 #include <stdio.h>
 #include <string.h>
 
@@ -18,10 +20,10 @@ bool game_init(Game *game){
 
     game->playerPosition.x = 2;
     game->playerPosition.y = 2;
-    game->testFloor = 1;
+    
     return true;
 }
-
+unsigned int seed = 12345;
 /* Запуск игрового процесса */
 void game_start(Game *game){
     if (game == NULL) return;
@@ -36,11 +38,27 @@ void game_start(Game *game){
 
                     switch(choice){
                         case UI_MENU_NEW_GAME:
+                        {
                             game->turn = 0;
+                            
+                            if (!dungeon_init(&game->dungeon, seed))
+                            {
+                                // Обработка ошибки
+                                return;
+                            }
+                            if (!dungeon_generate_floor(&game->dungeon, 1)){
+                                dungeon_free(&game->dungeon);
+                                return;
+                            }
+                            Floor *floor = dungeon_get_floor(&game->dungeon, 1);
+                            if (floor == NULL) {
+                                dungeon_free(&game->dungeon);
+                                return;
+                            }
+                            game->playerPosition = floor->startPosition;
                             game->state = GAME_PLAYING;
-                            game->playerPosition.x = 2;
-                            game->playerPosition.y = 2;
                             break;
+                        }    
                         case UI_MENU_CONTINUE:
                             ui_show_message("Сохранений нет");
                             ui_wait_for_enter();
@@ -93,11 +111,13 @@ void game_start(Game *game){
 /* Обновление игрового цикла */
 void game_update(Game *game){
     if (game == NULL) return;
-
-    ui_draw_game_placeholder(
+    if (game->dungeon.currentFloor < 0) return;
+    if (game->dungeon.currentFloor >= game->dungeon.floorCount) return;
+    if (game->dungeon.floors[game->dungeon.currentFloor].isGenerated == false) return;
+    Floor *floor = &game->dungeon.floors[game->dungeon.currentFloor];
+    ui_draw_game(
         game->turn, 
-        game->playerPosition,
-        game->testFloor);
+        game->playerPosition, floor);
 
        
 
@@ -115,6 +135,9 @@ void game_update(Game *game){
 */
 bool game_process_action(Game *game, UICommand command){
     if (game == NULL) return false;
+    if (game->dungeon.currentFloor < 0) return false;
+    if (game->dungeon.currentFloor >= game->dungeon.floorCount) return false;
+    Floor *floor = &game->dungeon.floors[game->dungeon.currentFloor];
 
     switch(command){
         case UI_CMD_MOVE_UP:
@@ -140,37 +163,62 @@ bool game_process_action(Game *game, UICommand command){
                     return false;
             }
         
-            if (nextPosition.x <= 0 || 
-            nextPosition.x >= UI_TEST_MAP_WIDTH - 1||
-            nextPosition.y <= 0 ||
-            nextPosition.y >= UI_TEST_MAP_HEIGHT -1){
-                ui_show_message("Вы упрелись в стену!");
+            if (!map_is_walkable(floor, nextPosition.x, nextPosition.y)) {
+                ui_show_message("Вы упёрлись в стену!");
                 ui_wait_for_enter();
                 return false;
             }
             game->playerPosition = nextPosition;
+            map_update_visibility(floor, game->playerPosition, VIEW_RADIUS);
             return true;
         }
         case UI_CMD_INTERACT:
-            if (game->playerPosition.x == UI_TEST_MAP_WIDTH - 2 &&
-                game->playerPosition.y == UI_TEST_MAP_HEIGHT - 2)
-            {
-
-                game->testFloor++;
-
-                game->playerPosition.x = 2;
-                game->playerPosition.y = 2;
-
+        {
+            Tile *tile = map_tile_at(floor, game->playerPosition.x, game->playerPosition.y);
+            if (tile != NULL && tile->type == TILE_STAIRS_DOWN){
+                int newFloorNumber = floor->floorNumber + 1;
+                if (!dungeon_generate_floor(&game->dungeon, newFloorNumber)){
+                    ui_show_message("Ошибка генерации этажа");
+                    ui_wait_for_enter();
+                    return false;
+                }
+                Floor *nextFloor = dungeon_get_floor(&game->dungeon, newFloorNumber);
+                if (nextFloor == NULL) {
+                    ui_show_message("Ошибка генерации номера этажа");
+                    ui_wait_for_enter();
+                    return false;
+                }
+                game->dungeon.currentFloor = newFloorNumber - 1;
+                game->playerPosition = nextFloor->stairsUp;
+                nextFloor->isVisited = true;
+                map_update_visibility(nextFloor, game->playerPosition, VIEW_RADIUS);
                 ui_show_message("Вы спустились на следующий этаж!");
                 ui_wait_for_enter();
-
+                
                 return true;
             }
-
+            if (tile != NULL && tile->type == TILE_STAIRS_UP){
+                if (floor->floorNumber <= 1) return false;
+                int previousFloorNumber = floor->floorNumber -1;
+                Floor *previousFloor = dungeon_get_floor(&game->dungeon, previousFloorNumber);
+                if (previousFloor == NULL){
+                    ui_show_message("Ошибка загрузки предыдущего этажа");
+                    ui_wait_for_enter();
+                    return false;
+                }
+                game->dungeon.currentFloor = previousFloorNumber - 1;
+                game->playerPosition = previousFloor->stairsDown;
+                previousFloor->isVisited = true;
+                map_update_visibility(previousFloor, game->playerPosition, VIEW_RADIUS);
+                ui_show_message("Вы поднялись на предыдущий этаж!");
+                ui_wait_for_enter();
+                return true;                
+            }
             ui_show_message("Рядом нет объекта для взаимодействия.");
             ui_wait_for_enter();
 
             return false;
+        }
         case UI_CMD_INVENTORY:
             game->state = GAME_INVENTORY;
             return false;   

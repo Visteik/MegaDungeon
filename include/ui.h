@@ -1,5 +1,6 @@
 #ifndef UI_H
 #define UI_H
+#include "dungeon.h"
 
 #include <common.h>
 #define UI_TEST_MAP_WIDTH 12
@@ -46,9 +47,9 @@ void ui_draw_elevator_menu();
 
 
 /* Временные экраны для тестирования игры */
-void ui_draw_game_placeholder(unsigned int turn, 
-                        Position playerPosition, 
-                        unsigned int floorNumber);
+void ui_draw_game(unsigned int turn, 
+                    Position playerPosition, 
+                    const Floor *floor);
 void ui_draw_inventory_placeholder(void);
 void ui_draw_stats_placeholder(void);
 void ui_draw_dungeon_map_placeholder(void);

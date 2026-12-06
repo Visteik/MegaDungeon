@@ -114,7 +114,60 @@ void ui_shutdown(void){
     printf("\nСпасибо за игру!\n");
 }
 
+/* =========================
+   ПОСТОЯННОЕ ИГРОВОЕ ПОЛЕ
+   ========================= */
+// Символ отрисовки
+static char ui_tile_to_char(TileType type){
+    switch (type){
+        case TILE_WALL:
+            return '#';
+        case TILE_DOOR:
+            return '+';
+        case TILE_FLOOR:
+            return '.';
+        case TILE_STAIRS_DOWN:
+            return '>';
+        case TILE_STAIRS_UP:
+            return '<';
+        default:
+            return '?';
+    }
+}
+   
+void ui_draw_game(unsigned int turn, Position playerPosition, const Floor *floor){
+    if (floor == NULL) return;
+    ui_clear();
+    printf("====================================\n");
+    printf("          MEGA DUNGEON              \n");
+    printf("====================================\n");
 
+    printf("Ход: %u\n", turn);
+    printf("Этаж: %d\n", floor->floorNumber);
+    printf("Координаты: Х=%d Y=%d \n\n", playerPosition.x, playerPosition.y);
+    for (int i = 0; i < floor->height; i++){
+        for (int j = 0; j < floor->width; j++){
+            const Tile *tile = &floor->tiles[i * floor->width + j];
+            if (j == playerPosition.x && i == playerPosition.y){
+                putchar('@');
+
+            }
+            else if (tile->visible)
+            {
+                putchar(ui_tile_to_char(tile->type));
+            }
+            else if (tile->explored)
+            {
+                putchar(',');
+            }
+            else
+            {
+                putchar(' ');
+            }
+        }
+        putchar('\n');
+    }
+}
 
 /* =========================
    ВРЕМЕННОЕ ИГРОВОЕ ПОЛЕ
