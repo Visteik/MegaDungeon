@@ -27,10 +27,11 @@
    ========================= */
 
 typedef enum {
-    TILE_WALL,
-    TILE_FLOOR,
-    TILE_DOOR,
-    TILE_STAIRS_DOWN
+    TILE_WALL,        /* Непроходимая стена */
+    TILE_FLOOR,       /* Проходимый пол комнаты или коридора */
+    TILE_DOOR,        /* Дверь/проход между комнатой и коридором */
+    TILE_STAIRS_DOWN, /* Лестница на следующий этаж */
+    TILE_STAIRS_UP    /* Лестница на предыдущий этаж */
 } TileType;
 
 /* =========================
