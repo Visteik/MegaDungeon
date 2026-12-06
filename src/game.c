@@ -55,6 +55,7 @@ void game_start(Game *game){
                                 dungeon_free(&game->dungeon);
                                 return;
                             }
+                            floor->isVisited = true;
                             game->playerPosition = floor->startPosition;
                             game->state = GAME_PLAYING;
                             break;
@@ -86,7 +87,7 @@ void game_start(Game *game){
                 game->state = GAME_PLAYING;
                 break;
             case GAME_DUNGEON_MAP:
-                    ui_draw_dungeon_map_placeholder();
+                    ui_draw_dungeon_map(&game->dungeon);
                     ui_wait_for_enter();
                     game->state = GAME_PLAYING;
                     break;

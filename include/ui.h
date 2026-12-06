@@ -45,14 +45,16 @@ void ui_shutdown(void); //	Завершение работы интерфейс�
 
 void ui_draw_elevator_menu();
 
-
-/* Временные экраны для тестирования игры */
 void ui_draw_game(unsigned int turn, 
                     Position playerPosition, 
                     const Floor *floor);
+
+void ui_draw_dungeon_map(const Dungeon *dungeon);     
+
+/* Временные экраны для тестирования игры */
 void ui_draw_inventory_placeholder(void);
 void ui_draw_stats_placeholder(void);
-void ui_draw_dungeon_map_placeholder(void);
+
 
 /* Вспомогательные функции интерфейса */
 void ui_show_message(const char *message);

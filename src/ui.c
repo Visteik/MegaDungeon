@@ -1,5 +1,7 @@
 #include "ui.h"
-
+#include "game.h"
+#include "dungeon.h" 
+#include "map.h" 
 #include <stdio.h>
 #include <string.h>
 
@@ -167,6 +169,19 @@ void ui_draw_game(unsigned int turn, Position playerPosition, const Floor *floor
         }
         putchar('\n');
     }
+    printf("\n@ - Рыцарь\n");
+    printf("# - Стена\n");
+    printf(". - Пол\n");
+    printf("> - Лестница\n");
+
+    printf("\nУПРАВЛЕНИЕ:\n");
+    printf("W A S D - Движение\n");
+    printf("E - Взаимодействие\n");
+    printf("I - Инвентарь\n");
+    printf("C - Характеристики\n");
+    printf("M - Карта подземелья\n");
+    printf("B - Назад\n");
+    printf("ESC - Главное меню\n");
 }
 
 /* =========================
@@ -265,19 +280,39 @@ void ui_draw_stats_placeholder(void)
    ВРЕМЕННАЯ КАРТА ПОДЗЕМЕЛЬЯ
    ========================= */
 
-void ui_draw_dungeon_map_placeholder(void)
+void ui_draw_dungeon_map(const Dungeon *dungeon)
 {
+    if (dungeon == NULL) return;
+    if (dungeon->floors == NULL) return;
     ui_clear();
 
     printf("====================================\n");
     printf("          КАРТА ПОДЗЕМЕЛЬЯ          \n");
     printf("====================================\n\n");
 
-    printf("       Этаж 3 (будущий)\n");
-    printf("             |\n");
-    printf("       Этаж 2 (будущий)\n");
-    printf("             |\n");
-    printf("       Этаж 1 (текущий)\n\n");
+    for (int i = 0; i < dungeon->floorCount; i++ ){
+        int currentFloorNumber = dungeon->floors[i].floorNumber;
+        bool hasStairsUp = dungeon->floors[i].stairsDown.x >= 0;
+        bool hasStairsDown = dungeon->floors[i].stairsDown.y >= 0;
+        if (i == dungeon->currentFloor){
+            printf("\nЭтаж № %d @", currentFloorNumber);
+        }
+        else if (dungeon->floors[i].isVisited){
+            printf("\nЭтаж № %d ✓", currentFloorNumber);        
+        }
+        else{
+            printf("\nЭтаж № %d ?", currentFloorNumber);
+        }
+        if (hasStairsUp){
+            printf("  ↑");
+        }
+        if (hasStairsDown){
+            printf("  ↓");
+        }        
+        if (i < dungeon->floorCount - 1){
+            printf("\n    |\n");
+        }
+    }   
 }
 
 /* =========================
