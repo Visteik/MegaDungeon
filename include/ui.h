@@ -1,7 +1,7 @@
 #ifndef UI_H
 #define UI_H
 #include "dungeon.h"
-
+#include "player.h"
 #include <common.h>
 #define UI_TEST_MAP_WIDTH 12
 #define UI_TEST_MAP_HEIGHT 7
@@ -49,12 +49,13 @@ void ui_draw_game(unsigned int turn,
                     Position playerPosition, 
                     const Floor *floor);
 
-void ui_draw_dungeon_map(const Dungeon *dungeon);     
+void ui_draw_dungeon_map(const Dungeon *dungeon);    
+
+void ui_draw_stats(const Player *player);
+
 
 /* Временные экраны для тестирования игры */
 void ui_draw_inventory_placeholder(void);
-void ui_draw_stats_placeholder(void);
-
 
 /* Вспомогательные функции интерфейса */
 void ui_show_message(const char *message);

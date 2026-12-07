@@ -3,6 +3,7 @@
 
 #include "ui.h"
 #include "dungeon.h"
+#include "player.h"
 
 /* Главная структура игры.
    Полное определение добавим после появления
@@ -13,7 +14,7 @@ typedef struct{
     unsigned int turn;
     bool isRunning;
 
-    Position playerPosition;
+    Player player;
 
     Dungeon dungeon;
 } Game;

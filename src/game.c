@@ -12,15 +12,10 @@
 bool game_init(Game *game){
     
     if (game == NULL) return false;
-
+    memset(game, 0, sizeof(Game));
     game->state = GAME_MENU;
     game->turn = 0;
-    game->isRunning = true;
-
-
-    game->playerPosition.x = 2;
-    game->playerPosition.y = 2;
-    
+    game->isRunning = true; 
     return true;
 }
 unsigned int seed = 12345;
@@ -56,7 +51,13 @@ void game_start(Game *game){
                                 return;
                             }
                             floor->isVisited = true;
-                            game->playerPosition = floor->startPosition;
+                            ActionResult result = player_init(&game->player, 
+                                "Knight", floor->startPosition.x, 
+                                floor->startPosition.y); 
+                            if (result != RESULT_OK){
+                                dungeon_free(&game->dungeon);
+                                return;
+                            }
                             game->state = GAME_PLAYING;
                             break;
                         }    
@@ -118,10 +119,7 @@ void game_update(Game *game){
     Floor *floor = &game->dungeon.floors[game->dungeon.currentFloor];
     ui_draw_game(
         game->turn, 
-        game->playerPosition, floor);
-
-       
-
+        game->player.pos, floor);
     UICommand command = ui_get_input();
     bool turnSpent = game_process_action(game, command);
 
@@ -146,7 +144,7 @@ bool game_process_action(Game *game, UICommand command){
         case UI_CMD_MOVE_LEFT:
         case UI_CMD_MOVE_RIGHT:
         {
-            Position nextPosition = game->playerPosition;
+            Position nextPosition = game->player.pos;
             switch (command){
                 case UI_CMD_MOVE_UP:
                     nextPosition.y--;
@@ -169,13 +167,13 @@ bool game_process_action(Game *game, UICommand command){
                 ui_wait_for_enter();
                 return false;
             }
-            game->playerPosition = nextPosition;
-            map_update_visibility(floor, game->playerPosition, VIEW_RADIUS);
+            game->player.pos = nextPosition;
+            map_update_visibility(floor, game->player.pos, VIEW_RADIUS);
             return true;
         }
         case UI_CMD_INTERACT:
         {
-            Tile *tile = map_tile_at(floor, game->playerPosition.x, game->playerPosition.y);
+            Tile *tile = map_tile_at(floor, game->player.pos.x, game->player.pos.y);
             if (tile != NULL && tile->type == TILE_STAIRS_DOWN){
                 int newFloorNumber = floor->floorNumber + 1;
                 if (!dungeon_generate_floor(&game->dungeon, newFloorNumber)){
@@ -190,9 +188,9 @@ bool game_process_action(Game *game, UICommand command){
                     return false;
                 }
                 game->dungeon.currentFloor = newFloorNumber - 1;
-                game->playerPosition = nextFloor->stairsUp;
+                game->player.pos = nextFloor->stairsUp;
                 nextFloor->isVisited = true;
-                map_update_visibility(nextFloor, game->playerPosition, VIEW_RADIUS);
+                map_update_visibility(nextFloor, game->player.pos, VIEW_RADIUS);
                 ui_show_message("Вы спустились на следующий этаж!");
                 ui_wait_for_enter();
                 
@@ -208,9 +206,9 @@ bool game_process_action(Game *game, UICommand command){
                     return false;
                 }
                 game->dungeon.currentFloor = previousFloorNumber - 1;
-                game->playerPosition = previousFloor->stairsDown;
+                game->player.pos = previousFloor->stairsDown;
                 previousFloor->isVisited = true;
-                map_update_visibility(previousFloor, game->playerPosition, VIEW_RADIUS);
+                map_update_visibility(previousFloor, game->player.pos, VIEW_RADIUS);
                 ui_show_message("Вы поднялись на предыдущий этаж!");
                 ui_wait_for_enter();
                 return true;                
@@ -224,7 +222,7 @@ bool game_process_action(Game *game, UICommand command){
             game->state = GAME_INVENTORY;
             return false;   
         case UI_CMD_STATS:
-            ui_draw_stats_placeholder();
+            ui_draw_stats(&game->player);
             ui_wait_for_enter();
             return false;
         case UI_CMD_MAP:
@@ -263,8 +261,8 @@ void game_check_state(Game *game){
 /* Завершение игры и освобождение ресурсов */
 void game_end(Game *game){
     if (game == NULL) return;
-
     game->isRunning = false;
     game->state = GAME_EXIT;
+    dungeon_free(&game->dungeon);
     ui_shutdown();
 }

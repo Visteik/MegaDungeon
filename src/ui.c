@@ -259,25 +259,29 @@ void ui_draw_inventory_placeholder(void)
    ВРЕМЕННЫЕ ХАРАКТЕРИСТИКИ
    ========================= */
 
-void ui_draw_stats_placeholder(void)
+void ui_draw_stats(const Player *player)
 {
+    if (player == NULL) return;
+
     ui_clear();
 
     printf("====================================\n");
     printf("          ХАРАКТЕРИСТИКИ            \n");
     printf("====================================\n\n");
 
-    printf("Персонаж пока не подключен.\n");
-    printf("Здесь будут отображаться:\n");
-    printf("- Здоровье\n");
-    printf("- Уровень\n");
-    printf("- Опыт\n");
-    printf("- Урон\n");
-    printf("- Защита\n");
+    printf("Имя: %s\n", player->name);
+    printf("- Уровень: %d\n", player->level);
+    printf("- Опыт: %d\n", player->experience);
+    printf("- Здоровье: %d / %d\n", player->health, player->maxHealth);
+    printf("- Сила: %d\n", player->strength);
+    printf("- Защита: %d\n", player->defense);
+    printf("- Ловкость: %d\n", player->agility);
+    printf("- Шанс критического удара: %.0f%%\n",
+        player->critChance * 100.0f);
 }
 
 /* =========================
-   ВРЕМЕННАЯ КАРТА ПОДЗЕМЕЛЬЯ
+   КАРТА ПОДЗЕМЕЛЬЯ
    ========================= */
 
 void ui_draw_dungeon_map(const Dungeon *dungeon)
