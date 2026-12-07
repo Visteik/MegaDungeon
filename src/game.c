@@ -82,11 +82,74 @@ void game_start(Game *game){
                 game_update(game);
                 break;
             case GAME_INVENTORY:
-                ui_draw_inventory_placeholder();
-                ui_wait_for_enter();
-                
+            {
+                ui_draw_inventory(&game->player);
+                int itemCount = game->player.inventory.itemCount;
+                int choiceItem = ui_get_inventory_choice(itemCount);
+                if (choiceItem == 0){
                 game->state = GAME_PLAYING;
                 break;
+                }
+                if (choiceItem == -1){
+                    printf("Неккоректный ввод");
+                    ui_wait_for_enter();
+                    break;
+                }
+                Item *selectedItem = &game->player.inventory.items[choiceItem - 1];
+                int action = ui_get_item_action(selectedItem);
+                switch (action)
+                {
+                case 0:
+                    /* назад */
+                    break;
+                case 1:
+                /*Экипировать*/
+                    ActionResult resultEqu = equipment_equip(&game->player, selectedItem->id);
+
+                    if (resultEqu == RESULT_OK){
+                        ui_show_message("Предмет экипирован");
+                    }
+                    else{
+                        ui_show_message("Не удалось экипировать предмет");
+                    }
+                    ui_wait_for_enter();
+                    break;
+                case 2:
+                /*Использовать*/
+                    ActionResult resultUs = item_use(&game->player, selectedItem->id);
+
+                    if (resultUs == RESULT_OK){
+                        ui_show_message("Предмет использован");
+
+                    }
+                    else{
+                        ui_show_message("Не удалось использовать предмет.");
+                    }
+                    ui_wait_for_enter();
+                    break;
+                case 3:
+                /*Выбросить*/
+                    ActionResult resultRem = inventory_remove_item(&game->player.inventory, selectedItem->id, 1);
+                    if (resultRem == RESULT_OK){
+                        ui_show_message("Предмет выброшен");
+
+                    }
+                    else{
+                        ui_show_message("Не удалось выбросить предмет.");
+                    }
+                    ui_wait_for_enter();
+                    break;
+                    
+
+                default:
+                    ui_show_message("Некорректное действие.");
+                    ui_wait_for_enter();
+                    break;
+                }
+                game->state = GAME_PLAYING;
+                break;
+
+            }
             case GAME_DUNGEON_MAP:
                     ui_draw_dungeon_map(&game->dungeon);
                     ui_wait_for_enter();

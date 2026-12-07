@@ -240,23 +240,108 @@ void ui_draw_game_placeholder(unsigned int turn, Position playerPosition, unsign
 }
 
 /* =========================
-   ВРЕМЕННЫЙ ИНВЕНТАРЬ
+   ИНВЕНТАРЬ
    ========================= */
 
-void ui_draw_inventory_placeholder(void)
+void ui_draw_inventory(const Player *player)
 {
     ui_clear();
-
+    if (player == NULL) return;
     printf("====================================\n");
     printf("             ИНВЕНТАРЬ              \n");
     printf("====================================\n\n");
 
-    printf("Инвентарь пока пуст.\n");
-    printf("Подключение модуля предметов будет позже.\n");
+    const Inventory *inv = &player->inventory;
+
+    printf("Вместимость: %d / %d\n", inv->itemCount, inv->capacity);
+    if (inv->itemCount == 0){
+        printf("Инвентарь пуст \n");
+    }
+    else
+    {
+        for (int i = 0; i < inv->itemCount; i++){
+            const Item *item = &inv->items[i];
+            printf("%d. %s", i + 1, item->name);
+            if (item->quantity > 1){
+                printf("  x%d", item->quantity);
+            }
+            printf("\n");
+        }
+    }
+    printf("\n====================================\n");
+    printf("             ЭКИПИРОВКА             \n");
+    printf("====================================\n\n");
+    const Equipment *equ = &player->equipment;
+    if (equ->hasItem[SLOT_WEAPON] == true){
+        printf("1. Оружие: %s\n",equ->slots[SLOT_WEAPON].name);
+    }else{
+        printf("1. Оружие: Нет\n");
+    }
+    if (equ->hasItem[SLOT_SHIELD] == true){
+        printf("2. Щит: %s\n",equ->slots[SLOT_SHIELD].name);
+    }else{
+        printf("2. Щит: Нет\n");
+    }
+    if (equ->hasItem[SLOT_HELMET] == true){
+        printf("3. Шлем: %s\n",equ->slots[SLOT_HELMET].name);
+    }else{
+        printf("3. Шлем: Нет\n");
+    }
+    if (equ->hasItem[SLOT_ARMOR] == true){
+        printf("4. Броня: %s\n",equ->slots[SLOT_ARMOR].name);
+    }else{
+        printf("4. Броня: Нет\n");
+    }
+    if (equ->hasItem[SLOT_ACCESSORY] == true){
+        printf("5. Аксессуар: %s\n",equ->slots[SLOT_ACCESSORY].name);
+    }else{
+        printf("5. Аксессуар: Нет\n");
+    }
+}
+
+/*Выбор предмета*/
+int ui_get_inventory_choice(int itemCount){
+    int choice;
+    printf("\nВыберите предмет (0 - назад): ");
+    if (scanf("%d", &choice) != 1){
+        while (getchar() != '\n');
+        return -1;
+    }
+
+    if (choice < 0 || choice > itemCount){
+        return -1;
+    }
+    return choice;
+}
+
+/*Меню действий с предметов*/
+int ui_get_item_action(const Item *item){
+    if (item == NULL) return -1;
+    printf("\nДействия с предметом\n");
+    EquipmentSlot slot;
+    printf("1. Экипировать.\n");
+    printf("2. Использовать.\n");
+    printf("3. Выбросить\n");
+    printf("0. Назад\n");
+    int choice;
+    if (scanf("%d", &choice) != 1){
+        while (getchar() != '\n');
+        return -1;
+    }
+    if (choice < 0 || choice > 3) return -1;
+    if (choice == 1 && item_type_to_slot(item->type, &slot) != RESULT_OK){
+        printf("Данный тип предметов нельзя экипировать\n");
+        return -1;
+    }
+    if (choice == 2 && !item->isUsable){
+        printf("Данный тип предметов нельзя использовать\n");
+        return -1;
+    }
+    return choice;
 }
 
 /* =========================
-   ВРЕМЕННЫЕ ХАРАКТЕРИСТИКИ
+   ХАРАКТЕРИСТИКИ
    ========================= */
 
 void ui_draw_stats(const Player *player)

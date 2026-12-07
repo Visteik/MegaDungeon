@@ -54,14 +54,17 @@ void ui_draw_dungeon_map(const Dungeon *dungeon);
 void ui_draw_stats(const Player *player);
 
 
-/* Временные экраны для тестирования игры */
-void ui_draw_inventory_placeholder(void);
+
+
 
 /* Вспомогательные функции интерфейса */
 void ui_show_message(const char *message);
 void ui_wait_for_enter(void);
 
-
+/* функции инвентаря */
+void ui_draw_inventory(const Player *player);
+int ui_get_inventory_choice(int itemCount);
+int ui_get_item_action(const Item *item);
 
 
 #endif
