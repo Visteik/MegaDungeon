@@ -18,9 +18,39 @@
 #define MAX_ROOMS 10
 #define MIN_ROOMS 5
 
-#define VIEW_RADIUS 5
+#define VIEW_RADIUS 100
 
 #define MAX_NAME_LENGTH 32
+#define MAX_DESC_LENGTH 128
+
+#define DEFAULT_INVENTORY_CAPACITY 20
+#define MAX_ITEM_STACK 99
+
+/* ==========================
+   Стартовые характеристики персонажа
+   ============================= */
+#define PLAYER_START_HP 100
+#define PLAYER_START_STRENGTH 10
+#define PLAYER_START_DEFENSE 5
+#define PLAYER_START_AGILITY 5
+#define PLAYER_START_CRIT 0.05f
+#define PLAYER_BASE_EXP_REQ 100
+
+/* =========================
+   КОДЫ ВОЗВРАТА ОПЕРАЦИЙ
+   ========================= */
+
+typedef enum {
+    RESULT_OK = 0,
+    RESULT_ERR_NULL,
+    RESULT_ERR_FULL,
+    RESULT_ERR_NOT_FOUND,
+    RESULT_ERR_INVALID_SLOT,
+    RESULT_ERR_NOT_USABLE,
+    RESULT_ERR_NOT_EQUIPPABLE,
+    RESULT_ERR_DEAD,
+    RESULT_ERR_INVALID_ARG
+} ActionResult;
 
 
 /* =========================
@@ -32,7 +62,8 @@ typedef enum {
     TILE_FLOOR,
     TILE_DOOR,
     TILE_STAIRS_DOWN,
-    TILE_STAIRS_UP
+    TILE_STAIRS_UP,
+    TILE_STAIRS_LIFT
 } TileType;
 
 /* =========================
