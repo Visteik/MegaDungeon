@@ -1,4 +1,4 @@
-#include "dungeon.h"
+﻿#include "dungeon.h"
 
 #include <stdlib.h>
 
@@ -6,7 +6,8 @@
    ВНУТРЕННИЕ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
    ========================= */
 
-/* Превращает координаты (x, y) в индекс одномерного массива.*/
+/* Превращает координаты (x, y) в индекс одномерного массива.
+   Предполагается, что координаты уже проверены через map_is_inside(). */
 static int map_index(const Floor *floor, int x, int y)
 {
     return y * floor->width + x;
@@ -140,11 +141,12 @@ bool map_is_walkable(const Floor *floor, int x, int y)
     }
 
     /* Стена - единственный непроходимый тип.
-       Пол, дверь и оба типа лестниц проходимы. */
+       Пол, дверь, лестницы и лифт проходимы. */
     return tile->type == TILE_FLOOR ||
            tile->type == TILE_DOOR ||
            tile->type == TILE_STAIRS_DOWN ||
-           tile->type == TILE_STAIRS_UP;
+           tile->type == TILE_STAIRS_UP ||
+           tile->type == TILE_LIFT;
 }
 
 /* =========================

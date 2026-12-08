@@ -1,13 +1,20 @@
-#include "dungeon.h"
+﻿#include "dungeon.h"
 
 #include <stdlib.h>
 
 /* =========================
    ВНУТРЕННИЕ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
    =========================
-Простой детерминированный генератор случайных чисел.
+   Они static, поэтому не видны из других .c файлов.
+*/
 
-Функция обновляет *state и возвращает псевдослучайное значение. */
+/* Простой детерминированный генератор случайных чисел (LCG).
+   Мы не используем rand(), чтобы:
+   - генерация этажа зависела только от его seed;
+   - одинаковый seed всегда давал одинаковую карту;
+   - разные модули не мешали друг другу общим глобальным состоянием rand().
+
+   Функция обновляет *state и возвращает псевдослучайное значение. */
 static unsigned int rng_next(unsigned int *state)
 {
     /* Константы из Numerical Recipes (классический LCG). */
@@ -90,7 +97,7 @@ static void floor_carve_room(Floor *floor, const Room *room)
 }
 
 /* Вырезает горизонтальный коридор шириной 1 клетка.
-   Оставляет существующие лестницы/двери нетронутыми. */
+   Оставляет существующие лестницы/двери/лифты нетронутыми. */
 static void floor_carve_horizontal_corridor(Floor *floor, int x1, int x2, int y)
 {
     int from;
@@ -111,7 +118,7 @@ static void floor_carve_horizontal_corridor(Floor *floor, int x1, int x2, int y)
             continue;
         }
 
-        /* Не затираем лестницы, если вдруг коридор проходит через них. */
+        /* Не затираем специальные клетки, если коридор проходит через них. */
         if (tile->type == TILE_WALL) {
             tile->type = TILE_FLOOR;
         }
@@ -217,9 +224,15 @@ static void floor_reset(Floor *floor)
     floor->stairsDown.y = 0;
     floor->stairsUp.x = 0;
     floor->stairsUp.y = 0;
+    floor->liftPosition.x = -1;
+    floor->liftPosition.y = -1;
+    floor->hasLift = false;
     floor->seed = 0u;
     floor->isGenerated = false;
     floor->isVisited = false;
+    floor->monsterCount = 0;
+    floor->chestCount = 0;
+    floor->nextItemId = 1;
 }
 
 /* Возвращает индекс этажа в массиве по номеру (номер 1 -> индекс 0). */
@@ -228,6 +241,87 @@ static int dungeon_floor_index(int floorNumber)
     return floorNumber - 1;
 }
 
+/* Проверяет, занята ли клетка важным объектом этажа (старт/лестницы/лифт). */
+static bool floor_is_reserved_tile(const Floor *floor, int x, int y)
+{
+    if (floor == NULL) {
+        return false;
+    }
+
+    if (x == floor->startPosition.x && y == floor->startPosition.y) return true;
+    if (x == floor->stairsDown.x && y == floor->stairsDown.y) return true;
+    if (x == floor->stairsUp.x && y == floor->stairsUp.y) return true;
+    if (floor->hasLift && x == floor->liftPosition.x && y == floor->liftPosition.y) return true;
+    return false;
+}
+
+/* Проверяет, есть ли на клетке уже заспавненный монстр. */
+static bool floor_has_monster_at(const Floor *floor, int x, int y)
+{
+    int i;
+    if (floor == NULL) {
+        return false;
+    }
+    for (i = 0; i < floor->monsterCount; i++) {
+        if (floor->monsters[i].alive && floor->monsters[i].x == x && floor->monsters[i].y == y) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Проверяет, есть ли на клетке сундук. */
+static bool floor_has_chest_at(const Floor *floor, int x, int y)
+{
+    int i;
+    if (floor == NULL) {
+        return false;
+    }
+    for (i = 0; i < floor->chestCount; i++) {
+        if (floor->chests[i].pos.x == x && floor->chests[i].pos.y == y) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Подбирает случайную свободную позицию для сущности.
+   Не ставит на старт, лестницы, лифт, других монстров и сундуки. */
+static bool floor_pick_spawn_position(Floor *floor, unsigned int *rng_state, Position *out)
+{
+    int attempts;
+    int max_attempts;
+
+    if (floor == NULL || rng_state == NULL || out == NULL || floor->tiles == NULL) {
+        return false;
+    }
+
+    max_attempts = floor->width * floor->height;
+    for (attempts = 0; attempts < max_attempts; attempts++) {
+        int x = rng_range(rng_state, 1, floor->width - 2);
+        int y = rng_range(rng_state, 1, floor->height - 2);
+        const Tile *tile = map_tile_at_const(floor, x, y);
+
+        if (tile == NULL || tile->type != TILE_FLOOR) {
+            continue;
+        }
+        if (floor_is_reserved_tile(floor, x, y)) {
+            continue;
+        }
+        if (floor_has_monster_at(floor, x, y)) {
+            continue;
+        }
+        if (floor_has_chest_at(floor, x, y)) {
+            continue;
+        }
+
+        out->x = x;
+        out->y = y;
+        return true;
+    }
+
+    return false;
+}
 /* =========================
    УПРАВЛЕНИЕ ПОДЗЕМЕЛЬЕМ
    ========================= */
@@ -294,6 +388,15 @@ unsigned int dungeon_floor_seed(unsigned int baseSeed, int floorNumber)
     return baseSeed ^ (floor_value * 2654435761u) ^ (floor_value << 16);
 }
 
+bool dungeon_floor_has_lift(int floorNumber)
+{
+    /* Лифт стоит на первом этаже и затем на каждом 5-м: 1,5,10,15,... */
+    if (floorNumber < 1) {
+        return false;
+    }
+    return (floorNumber == 1) || (floorNumber % 5 == 0);
+}
+
 bool dungeon_generate_floor(Dungeon *dungeon, int floorNumber)
 {
     int index;
@@ -352,6 +455,8 @@ bool dungeon_generate_floor(Dungeon *dungeon, int floorNumber)
         /* Перезаполняем карту стенами перед новой попыткой. */
         map_fill(floor, TILE_WALL);
         floor->roomCount = 0;
+        floor->monsterCount = 0;
+        floor->chestCount = 0;
 
         /* Важно: используем локальную копию rng_state для попытки,
            но сохраняем продвижение между попытками, чтобы они отличались. */
@@ -377,6 +482,16 @@ bool dungeon_generate_floor(Dungeon *dungeon, int floorNumber)
         /* Проверяем, что до лестницы вниз действительно можно дойти. */
         stairs = floor->stairsDown;
         if (!floor_is_reachable(floor, floor->startPosition, stairs)) {
+            rng_state = rng_next(&rng_state);
+            continue;
+        }
+
+        /* Спавним монстров и сундуки. Если не получилось - пробуем ещё раз. */
+        if (!floor_spawn_monsters(floor)) {
+            rng_state = rng_next(&rng_state);
+            continue;
+        }
+        if (!floor_spawn_chests(floor)) {
             rng_state = rng_next(&rng_state);
             continue;
         }
@@ -439,6 +554,79 @@ bool dungeon_go_up(Dungeon *dungeon)
     return true;
 }
 
+int dungeon_next_lift_floor(const Dungeon *dungeon, int direction)
+{
+    int i;
+    int current_number;
+
+    if (dungeon == NULL || dungeon->currentFloor < 0 || dungeon->currentFloor >= dungeon->floorCount) {
+        return 0;
+    }
+
+    current_number = dungeon->floors[dungeon->currentFloor].floorNumber;
+
+    if (direction > 0) {
+        /* Ищем ближайший этаж выше. */
+        for (i = dungeon->currentFloor + 1; i < dungeon->floorCount; i++) {
+            Floor *f = &dungeon->floors[i];
+            if (f->isGenerated && f->isVisited && f->hasLift) {
+                return f->floorNumber;
+            }
+        }
+    } else if (direction < 0) {
+        /* Ищем ближайший этаж ниже. */
+        for (i = dungeon->currentFloor - 1; i >= 0; i--) {
+            Floor *f = &dungeon->floors[i];
+            if (f->isGenerated && f->isVisited && f->hasLift) {
+                return f->floorNumber;
+            }
+        }
+    }
+
+    (void)current_number;
+    return 0;
+}
+
+bool dungeon_take_lift(Dungeon *dungeon, int targetFloorNumber)
+{
+    Floor *current;
+    Floor *target;
+
+    if (dungeon == NULL || dungeon->currentFloor < 0) {
+        return false;
+    }
+
+    current = &dungeon->floors[dungeon->currentFloor];
+
+    /* Лифт должен быть на текущем этаже. */
+    if (!current->hasLift) {
+        return false;
+    }
+
+    /* Нельзя "ехать" на тот же этаж и нельзя на не-лифтовый этаж. */
+    if (targetFloorNumber == current->floorNumber) {
+        return false;
+    }
+    if (!dungeon_floor_has_lift(targetFloorNumber)) {
+        return false;
+    }
+
+    target = dungeon_get_floor(dungeon, targetFloorNumber);
+    if (target == NULL || !target->isGenerated) {
+        return false;
+    }
+
+    /* Ключевое правило: ехать можно только на уже ИССЛЕДОВАННЫЙ этаж. */
+    if (!target->isVisited) {
+        return false;
+    }
+
+    /* Переключаем текущий этаж. Состояние этажей не пересоздаётся. */
+    current->isVisited = true;
+    dungeon->currentFloor = dungeon_floor_index(targetFloorNumber);
+    target->isVisited = true;
+    return true;
+}
 /* =========================
    ЖИЗНЕННЫЙ ЦИКЛ ЭТАЖА
    ========================= */
@@ -457,6 +645,9 @@ bool floor_init(Floor *floor, int floorNumber, int width, int height, unsigned i
     floor->isGenerated = false;
     floor->isVisited = false;
     floor->roomCount = 0;
+    floor->monsterCount = 0;
+    floor->chestCount = 0;
+    floor->nextItemId = floorNumber * 1000 + 1; /* раздельные диапазоны id на этаж */
 
     /* Создаём карту (map_init заполнит её стенами и обнулит туман войны). */
     if (!map_init(floor, width, height)) {
@@ -618,12 +809,80 @@ bool floor_place_stairs(Floor *floor)
         floor->stairsUp.y = -1;
     }
 
-    /* Стартовая позиция должна оставаться проходимой.
-       Если лестница вверх совпала со стартом, это нормально:
-       клетка stairs_up и так проходима. */
+    /* Лифт ставим на этажах 1,5,10,15,...
+       Размещаем его рядом с лестницей вниз (или рядом со стартом на 1 этаже),
+       чтобы игрок видел "узел перехода" в одном месте. */
+    floor->hasLift = dungeon_floor_has_lift(floor->floorNumber);
+    floor->liftPosition.x = -1;
+    floor->liftPosition.y = -1;
+
+    if (floor->hasLift) {
+        /* Кандидаты: соседние клетки вокруг лестницы вниз (и вокруг старта для надёжности). */
+        Position anchors[2];
+        int anchor_count = 0;
+        int a;
+
+        anchors[anchor_count++] = floor->stairsDown;
+        if (floor->floorNumber == 1) {
+            anchors[anchor_count++] = floor->startPosition;
+        }
+
+        for (a = 0; a < anchor_count && floor->liftPosition.x < 0; a++) {
+            /* Порядок: справа, слева, снизу, сверху - детерминированно. */
+            const int dx[4] = { 1, -1, 0, 0 };
+            const int dy[4] = { 0, 0, 1, -1 };
+            int k;
+
+            for (k = 0; k < 4; k++) {
+                int lx = anchors[a].x + dx[k];
+                int ly = anchors[a].y + dy[k];
+                const Tile *tile = map_tile_at_const(floor, lx, ly);
+
+                if (tile == NULL) {
+                    continue;
+                }
+                /* Не ставим лифт на лестницу/старт и не ломаем стену. */
+                if (lx == floor->startPosition.x && ly == floor->startPosition.y) continue;
+                if (lx == floor->stairsDown.x && ly == floor->stairsDown.y) continue;
+                if (lx == floor->stairsUp.x && ly == floor->stairsUp.y) continue;
+                if (tile->type != TILE_FLOOR) {
+                    continue;
+                }
+
+                if (map_set_tile(floor, lx, ly, TILE_LIFT)) {
+                    floor->liftPosition.x = lx;
+                    floor->liftPosition.y = ly;
+                    break;
+                }
+            }
+        }
+
+        /* Если рядом не нашлось пола (очень редкий случай) - пробуем найти любую клетку в комнате. */
+        if (floor->liftPosition.x < 0) {
+            Room *room = &floor->rooms[farthest_index];
+            int ry;
+            int rx;
+            for (ry = room->y; ry < room->y + room->height && floor->liftPosition.x < 0; ry++) {
+                for (rx = room->x; rx < room->x + room->width && floor->liftPosition.x < 0; rx++) {
+                    const Tile *tile = map_tile_at_const(floor, rx, ry);
+                    if (tile != NULL && tile->type == TILE_FLOOR &&
+                        !floor_is_reserved_tile(floor, rx, ry)) {
+                        map_set_tile(floor, rx, ry, TILE_LIFT);
+                        floor->liftPosition.x = rx;
+                        floor->liftPosition.y = ry;
+                    }
+                }
+            }
+        }
+
+        /* Если лифт так и не удалось поставить - считаем, что его нет на этом этаже. */
+        if (floor->liftPosition.x < 0) {
+            floor->hasLift = false;
+        }
+    }
+
     return true;
 }
-
 bool floor_is_reachable(const Floor *floor, Position from, Position to)
 {
     int width;
@@ -766,4 +1025,138 @@ bool floor_find_free_position(const Floor *floor, Position *out)
     }
 
     return false;
+}
+
+bool floor_spawn_monsters(Floor *floor)
+{
+    unsigned int rng_state;
+    int target_count;
+    int i;
+    int boss_type;
+
+    if (floor == NULL || floor->tiles == NULL) {
+        return false;
+    }
+
+    rng_state = floor->seed ^ 0xC0FFEEu;
+    if (rng_state == 0u) {
+        rng_state = 1u;
+    }
+
+    /* Количество монстров растёт с глубиной, но ограничено массивом. */
+    target_count = MIN_MONSTERS_PER_FLOOR + (floor->floorNumber / 2);
+    if (target_count > MAX_MONSTERS_PER_FLOOR) {
+        target_count = MAX_MONSTERS_PER_FLOOR;
+    }
+
+    floor->monsterCount = 0;
+
+    /* На "боссовых" этажах (5,10,15,...) ставим босса.
+       На этаже 10,20,... тип босса 2, иначе 1 (см. monster_boss_for_floor). */
+    boss_type = monster_boss_for_floor(floor->floorNumber);
+    if (boss_type > 0) {
+        Position pos;
+        if (!floor_pick_spawn_position(floor, &rng_state, &pos)) {
+            /* Если места нет - не валим генерацию этажа, просто без босса. */
+            boss_type = 0;
+        } else {
+            /* Босс использует тип SKELETON как базу, но флаг boss задаёт статы. */
+            monster_init(&floor->monsters[floor->monsterCount], MONSTER_SKELETON,
+                         boss_type, pos.x, pos.y, floor->floorNumber);
+            floor->monsterCount++;
+            /* Босс занимает один слот из лимита. */
+            if (target_count > 1) {
+                target_count--;
+            } else {
+                target_count = 0;
+            }
+        }
+    }
+
+    /* Обычные монстры. */
+    for (i = 0; i < target_count && floor->monsterCount < MAX_MONSTERS_PER_FLOOR; i++) {
+        Position pos;
+        MonsterType type;
+        int roll;
+
+        if (!floor_pick_spawn_position(floor, &rng_state, &pos)) {
+            break; /* Мест больше нет - это не ошибка генерации. */
+        }
+
+        /* Выбираем тип монстра детерминированно от rng_state.
+           Чем глубже этаж, тем выше шанс сильных типов. */
+        roll = rng_range(&rng_state, 0, 99);
+        if (floor->floorNumber >= 6 && roll < 20) {
+            type = MONSTER_ORC;
+        } else if (roll < 40) {
+            type = MONSTER_GOBLIN;
+        } else if (roll < 65) {
+            type = MONSTER_SKELETON;
+        } else {
+            type = MONSTER_SLIME;
+        }
+
+        monster_init(&floor->monsters[floor->monsterCount], type, 0,
+                     pos.x, pos.y, floor->floorNumber);
+        floor->monsterCount++;
+    }
+
+    /* Сохраняем сдвинутый seed, чтобы спавн сундуков не копировал позиции монстров. */
+    floor->seed = rng_state;
+    return true;
+}
+
+bool floor_spawn_chests(Floor *floor)
+{
+    unsigned int rng_state;
+    int target_count;
+    int i;
+
+    if (floor == NULL || floor->tiles == NULL) {
+        return false;
+    }
+
+    rng_state = floor->seed ^ 0xBADC0DEu;
+    if (rng_state == 0u) {
+        rng_state = 1u;
+    }
+
+    /* 1-2 сундука на ранних этажах, дальше немного больше. */
+    target_count = MIN_CHESTS_PER_FLOOR + (floor->floorNumber / 3);
+    if (target_count > MAX_CHESTS_PER_FLOOR) {
+        target_count = MAX_CHESTS_PER_FLOOR;
+    }
+
+    /* Небольшая вариативность. */
+    target_count += rng_range(&rng_state, 0, 1);
+    if (target_count > MAX_CHESTS_PER_FLOOR) {
+        target_count = MAX_CHESTS_PER_FLOOR;
+    }
+
+    floor->chestCount = 0;
+
+    for (i = 0; i < target_count && floor->chestCount < MAX_CHESTS_PER_FLOOR; i++) {
+        Position pos;
+        Chest *chest;
+        ActionResult ar;
+
+        if (!floor_pick_spawn_position(floor, &rng_state, &pos)) {
+            break;
+        }
+
+        chest = &floor->chests[floor->chestCount];
+
+        /* chest_generate заполняет редкость, лут и позицию.
+           nextItemId передаём по указателю - он увеличится внутри генератора. */
+        ar = chest_generate(chest, pos, floor->floorNumber, &floor->nextItemId, &rng_state);
+        if (ar != RESULT_OK) {
+            /* Не удалось сгенерировать сундук - пропускаем слот. */
+            continue;
+        }
+
+        floor->chestCount++;
+    }
+
+    floor->seed = rng_state;
+    return true;
 }

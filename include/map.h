@@ -1,4 +1,4 @@
-#ifndef MAP_H
+﻿#ifndef MAP_H
 #define MAP_H
 
 #include "common.h"
@@ -6,15 +6,18 @@
 /* =========================
    КОНСТАНТЫ ГЕНЕРАЦИИ
    =========================
+   Эти значения задают геометрию комнат.
+   При желании командой их можно подстроить,
+   но имена лучше оставить общими.
 */
-#define MIN_ROOM_WIDTH 4 
-#define MIN_ROOM_HEIGHT 3 
-#define MAX_ROOM_WIDTH 12 
-#define MAX_ROOM_HEIGHT 8 
+#define MIN_ROOM_WIDTH 4             /* Минимальная ширина комнаты (в клетках пола) */
+#define MIN_ROOM_HEIGHT 3            /* Минимальная высота комнаты (в клетках пола) */
+#define MAX_ROOM_WIDTH 12            /* Максимальная ширина комнаты */
+#define MAX_ROOM_HEIGHT 8            /* Максимальная высота комнаты */
 #define ROOM_PADDING 1               /* Минимальный отступ между комнатами */
 #define ROOM_PLACEMENT_ATTEMPTS 100  /* Сколько раз пытаемся разместить комнату */
 
-/* Floor объявлен в dungeon.h.
+/* Forward-declaration: Floor объявлен в dungeon.h.
    Здесь он нужен только как указатель в параметрах функций,
    поэтому полного определения достаточно не иметь. */
 typedef struct Floor Floor;
@@ -22,6 +25,9 @@ typedef struct Floor Floor;
 /* =========================
    ROOM - прямоугольная комната
    =========================
+   x, y - координаты левого верхнего угла ПОЛА комнаты.
+   width, height - размер комнаты в клетках пола.
+   Стены рисуются вокруг комнаты при вырезании.
 */
 typedef struct {
     int x;
@@ -35,6 +41,7 @@ typedef struct {
    =========================
    visible  - видна ли клетка игроку прямо сейчас.
    explored - видел ли игрок эту клетку раньше.
+   Вместе дают 3 состояния тумана войны (см. docs/structures.md).
 */
 typedef struct {
     TileType type;
@@ -69,7 +76,7 @@ const Tile *map_tile_at_const(const Floor *floor, int x, int y);
 bool map_set_tile(Floor *floor, int x, int y, TileType type);
 
 /* Можно ли пройти по клетке.
-   Проходимые типы: пол, дверь, лестница вниз/вверх.
+   Проходимые типы: пол, дверь, лестницы, лифт.
    Стена и выход за границы - непроходимы. */
 bool map_is_walkable(const Floor *floor, int x, int y);
 
@@ -93,7 +100,8 @@ bool map_is_explored(const Floor *floor, int x, int y);
 
 /* ---------- Геометрия комнат ---------- */
 
-/* Проверяет, пересекаются ли комнаты с учётом отступа(padding).*/
+/* Проверяет, пересекаются ли комнаты с учётом отступа padding.
+   padding=1 означает, что между комнатами должна быть хотя бы 1 клетка. */
 bool room_intersects(const Room *a, const Room *b, int padding);
 
 /* Точка (x,y) находится внутри комнаты? */
