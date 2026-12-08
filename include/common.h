@@ -62,7 +62,9 @@ typedef enum {
     TILE_WALL,
     TILE_FLOOR,
     TILE_DOOR,
-    TILE_STAIRS_DOWN
+    TILE_STAIRS_DOWN,
+    TILE_STAIRS_UP,
+    TILE_LIFT
 } TileType;
 
 /* =========================
