@@ -44,12 +44,16 @@ void player_recalculate_stats(Player *player) {
     int bonusDamage = 0;
     int bonusDefense = 0;
     int bonusHealth = 0;
+    int bonusAgility = 0;
+    float bonusCrit = 0.0f;
 
     for (int i = 0; i < SLOT_COUNT; ++i) {
         if (player->equipment.hasItem[i]) {
             bonusDamage += player->equipment.slots[i].damageBonus;
             bonusDefense += player->equipment.slots[i].defenseBonus;
             bonusHealth += player->equipment.slots[i].healthBonus;
+            bonusAgility += player->equipment.slots[i].agilityBonus;
+            bonusCrit += player->equipment.slots[i].critBonus;
         }
     }
 
@@ -63,10 +67,13 @@ void player_recalculate_stats(Player *player) {
 
     player->strength = player->baseStrength + bonusDamage;
     player->defense = player->baseDefense + bonusDefense;
-    player->agility = player->baseAgility;
-    player->critChance = player->baseCritChance + (float)player->agility * 0.005f;
+    player->agility = player->baseAgility + bonusAgility;
+    player->critChance = player->baseCritChance + (float)player->agility * 0.005f + bonusCrit;
     if (player->critChance > 0.75f) {
         player->critChance = 0.75f;
+    }
+    if (player->critChance < 0.0f) {
+        player->critChance = 0.0f;
     }
 }
 
