@@ -27,7 +27,7 @@
    Доступ к клетке: tiles[y * width + x].
    Такой формат проще выделять/освобождать одной парой malloc/free.
 */
-typedef struct Floor {
+typedef struct Floor  {
     int floorNumber;           /* Номер этажа (1, 2, 3, ...). 0 - не инициализирован */
     int width;                 /* Ширина карты */
     int height;                /* Высота карты */

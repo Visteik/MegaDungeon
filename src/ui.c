@@ -120,68 +120,107 @@ void ui_shutdown(void){
    ПОСТОЯННОЕ ИГРОВОЕ ПОЛЕ
    ========================= */
 // Символ отрисовки
-static char ui_tile_to_char(TileType type){
-    switch (type){
-        case TILE_WALL:
-            return '#';
-        case TILE_DOOR:
-            return '+';
-        case TILE_FLOOR:
-            return '.';
-        case TILE_STAIRS_DOWN:
-            return '>';
-        case TILE_STAIRS_UP:
-            return '<';
-        default:
-            return '?';
+static char ui_tile_to_char(TileType type)
+{
+    switch (type) {
+        case TILE_WALL:       return '#';
+        case TILE_DOOR:       return '+';
+        case TILE_FLOOR:      return '.';
+        case TILE_STAIRS_DOWN:return '>';
+        case TILE_STAIRS_UP:  return '<';
+        case TILE_LIFT:       return 'H';
+        default:              return '?';
     }
 }
-   
-void ui_draw_game(unsigned int turn, Position playerPosition, const Floor *floor){
-    if (floor == NULL) return;
+
+static char ui_monster_to_char(const Monster *monster)
+{
+    if (monster == NULL) return '?';
+    if (monster->boss > 0) return 'B';
+
+    switch (monster->type) {
+        case MONSTER_SKELETON: return 'S';
+        case MONSTER_GOBLIN:   return 'G';
+        case MONSTER_ORC:      return 'O';
+        case MONSTER_SLIME:    return 'J';
+        case MONSTER_BOSS:     return 'B';
+        default:               return 'M';
+    }
+}
+
+void ui_draw_game(unsigned int turn, Position playerPosition, const Floor *floor)
+{
+    if (floor == NULL || floor->tiles == NULL) return;
+
     ui_clear();
     printf("====================================\n");
     printf("          MEGA DUNGEON              \n");
     printf("====================================\n");
-
     printf("Ход: %u\n", turn);
     printf("Этаж: %d\n", floor->floorNumber);
-    printf("Координаты: Х=%d Y=%d \n\n", playerPosition.x, playerPosition.y);
-    for (int i = 0; i < floor->height; i++){
-        for (int j = 0; j < floor->width; j++){
-            const Tile *tile = &floor->tiles[i * floor->width + j];
-            if (j == playerPosition.x && i == playerPosition.y){
-                putchar('@');
+    printf("Координаты: X=%d Y=%d\n\n", playerPosition.x, playerPosition.y);
 
-            }
-            else if (tile->visible)
-            {
-                putchar(ui_tile_to_char(tile->type));
-            }
-            else if (tile->explored)
-            {
-                putchar(',');
-            }
-            else
-            {
+    for (int y = 0; y < floor->height; ++y) {
+        for (int x = 0; x < floor->width; ++x) {
+            const Tile *tile = map_tile_at_const(floor, x, y);
+            if (tile == NULL) {
                 putchar(' ');
+                continue;
             }
+
+            if (x == playerPosition.x && y == playerPosition.y) {
+                putchar('@');
+                continue;
+            }
+
+            if (!tile->visible) {
+                putchar(tile->explored ? ui_tile_to_char(tile->type) : ' ');
+                continue;
+            }
+
+            const Monster *monster = NULL;
+            for (int i = 0; i < floor->monsterCount; ++i) {
+                const Monster *candidate = &floor->monsters[i];
+                if (candidate->alive && candidate->x == x && candidate->y == y) {
+                    monster = candidate;
+                    break;
+                }
+            }
+            if (monster != NULL) {
+                putchar(ui_monster_to_char(monster));
+                continue;
+            }
+
+            const Chest *chest = NULL;
+            for (int i = 0; i < floor->chestCount; ++i) {
+                const Chest *candidate = &floor->chests[i];
+                if (candidate->pos.x == x && candidate->pos.y == y) {
+                    chest = candidate;
+                    break;
+                }
+            }
+            if (chest != NULL) {
+                putchar(chest->isOpened ? 'o' : '$');
+                continue;
+            }
+
+            putchar(ui_tile_to_char(tile->type));
         }
         putchar('\n');
     }
-    printf("\n@ - Рыцарь\n");
-    printf("# - Стена\n");
-    printf(". - Пол\n");
-    printf("> - Лестница\n");
 
+    printf("\n@ - Вы\n");
+    printf("S - Скелет   G - Гоблин   O - Орк   J - Слизень\n");
+    printf("B - Босс     $ - Закрытый сундук   o - Открытый сундук\n");
+    printf("# - Стена    . - Пол    + - Дверь\n");
+    printf("> - Лестница вниз   < - Лестница вверх   H - Лифт\n");
     printf("\nУПРАВЛЕНИЕ:\n");
-    printf("W A S D - Движение\n");
-    printf("E - Взаимодействие\n");
+    printf("W A S D - Движение / атака при столкновении с мобом\n");
+    printf("E - Открыть сундук / лестница / лифт\n");
     printf("I - Инвентарь\n");
     printf("C - Характеристики\n");
     printf("M - Карта подземелья\n");
-    printf("B - Назад\n");
-    printf("ESC - Главное меню\n");
+    printf("B - Главное меню\n");
 }
 
 /* =========================
@@ -237,6 +276,20 @@ void ui_draw_game_placeholder(unsigned int turn, Position playerPosition, unsign
     printf("M - Карта подземелья\n");
     printf("B - Назад\n");
     printf("ESC - Главное меню\n");
+}
+
+/* =========================
+   МЕНЮ ЛИФТА
+   ========================= */
+
+void ui_draw_elevator_menu(void)
+{
+    ui_clear();
+    printf("====================================\n");
+    printf("             ЛИФТ                   \n");
+    printf("====================================\n\n");
+    printf("Лифт позволяет перемещаться только между уже посещёнными этажами,\n");
+    printf("на которых установлен лифт.\n\n");
 }
 
 /* =========================
@@ -371,37 +424,27 @@ void ui_draw_stats(const Player *player)
 
 void ui_draw_dungeon_map(const Dungeon *dungeon)
 {
-    if (dungeon == NULL) return;
-    if (dungeon->floors == NULL) return;
+    if (dungeon == NULL || dungeon->floors == NULL) return;
     ui_clear();
 
     printf("====================================\n");
     printf("          КАРТА ПОДЗЕМЕЛЬЯ          \n");
     printf("====================================\n\n");
 
-    for (int i = 0; i < dungeon->floorCount; i++ ){
-        int currentFloorNumber = dungeon->floors[i].floorNumber;
-        bool hasStairsUp = dungeon->floors[i].stairsDown.x >= 0;
-        bool hasStairsDown = dungeon->floors[i].stairsDown.y >= 0;
-        if (i == dungeon->currentFloor){
-            printf("\nЭтаж № %d @", currentFloorNumber);
-        }
-        else if (dungeon->floors[i].isVisited){
-            printf("\nЭтаж № %d ✓", currentFloorNumber);        
-        }
-        else{
-            printf("\nЭтаж № %d ?", currentFloorNumber);
-        }
-        if (hasStairsUp){
-            printf("  ↑");
-        }
-        if (hasStairsDown){
-            printf("  ↓");
-        }        
-        if (i < dungeon->floorCount - 1){
-            printf("\n    |\n");
-        }
-    }   
+    for (int i = 0; i < dungeon->floorCount; ++i) {
+        const Floor *floor = &dungeon->floors[i];
+        printf("Этаж № %d", floor->floorNumber);
+        if (i == dungeon->currentFloor) printf("  @ (текущий)");
+        else if (floor->isVisited) printf("  ✓ (посещён)");
+        else printf("  ? (не посещён)");
+
+        if (floor->stairsUp.x >= 0 && floor->stairsUp.y >= 0) printf("  < вверх");
+        if (floor->stairsDown.x >= 0 && floor->stairsDown.y >= 0) printf("  > вниз");
+        if (floor->hasLift) printf("  H лифт");
+        putchar('\n');
+
+        if (i < dungeon->floorCount - 1) printf("    |\n");
+    }
 }
 
 /* =========================
