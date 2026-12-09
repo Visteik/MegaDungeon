@@ -4,7 +4,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
+/**
+ * @brief Заполняет боевые характеристики монстра.
+ */
 static void set_stats(Monster *m, const char *name,
                       int hp, int damage, int defense, int exp)
 {
@@ -16,6 +20,9 @@ static void set_stats(Monster *m, const char *name,
     m->exp = exp;
 }
 
+/**
+ * @brief Инициализирует монстра или босса с характеристиками этажа.
+ */
 void monster_init(Monster *m, MonsterType type, int boss,
                   int x, int y, int floor)
 {
@@ -55,18 +62,25 @@ void monster_init(Monster *m, MonsterType type, int boss,
     m->alive = true;
 }
 
+/**
+ * @brief Наносит монстру урон и фиксирует его смерть.
+ */
 void monster_take_damage(Monster *m, int damage)
 {
     if (!m || !m->alive) return;
     if (damage < 0) damage = 0;
 
-    m->hp -= damage;
-    if (m->hp <= 0) {
+    if (damage >= m->hp) {
         m->hp = 0;
         m->alive = false;
+    } else {
+        m->hp -= damage;
     }
 }
 
+/**
+ * @brief Находит живого монстра по координатам.
+ */
 Monster *monster_at(Monster *monsters, int count, int x, int y)
 {
     if (!monsters || count <= 0) return NULL;
@@ -81,6 +95,9 @@ Monster *monster_at(Monster *monsters, int count, int x, int y)
     return NULL;
 }
 
+/**
+ * @brief Проверяет, находится ли монстр в соседней клетке.
+ */
 bool monster_is_adjacent(const Monster *m, int x, int y)
 {
     if (!m) return false;
@@ -94,6 +111,9 @@ bool monster_is_adjacent(const Monster *m, int x, int y)
     return dx + dy == 1;
 }
 
+/**
+ * @brief Определяет тип босса для номера этажа.
+ */
 int monster_boss_for_floor(int floor)
 {
     if (floor <= 0) return 0;
@@ -105,6 +125,9 @@ int monster_boss_for_floor(int floor)
     return 0;
 }
 
+/**
+ * @brief Проверяет, может ли монстр занять указанную клетку.
+ */
 static bool monster_can_move(struct Floor *floor, Monster *monsters,
                              int count, int x, int y, int px, int py)
 {
@@ -114,68 +137,142 @@ static bool monster_can_move(struct Floor *floor, Monster *monsters,
     return true;
 }
 
+/* Ищет кратчайший путь до игрока и возвращает первую клетку маршрута. */
+/**
+ * @brief Находит кратчайший путь до игрока алгоритмом BFS.
+ */
+static bool monster_find_next_step(struct Floor *floor, Monster *monster,
+                                   Monster *monsters, int count,
+                                   int px, int py, int *nextX, int *nextY)
+{
+    static const int dx[4] = { 0, 0, -1, 1 };
+    static const int dy[4] = { -1, 1, 0, 0 };
+    size_t cellCount;
+    int *parent = NULL;
+    int *queue = NULL;
+    int start;
+    int target;
+    int head = 0;
+    int tail = 0;
+    bool found = false;
+
+    if (floor == NULL || monster == NULL || floor->tiles == NULL ||
+        floor->width <= 0 || floor->height <= 0 ||
+        nextX == NULL || nextY == NULL ||
+        !map_is_inside(floor, monster->x, monster->y) ||
+        !map_is_inside(floor, px, py)) {
+        return false;
+    }
+
+    cellCount = (size_t)floor->width * (size_t)floor->height;
+    if (cellCount > (size_t)INT_MAX || cellCount > SIZE_MAX / sizeof(int)) {
+        return false;
+    }
+
+    parent = (int *)malloc(cellCount * sizeof(int));
+    queue = (int *)malloc(cellCount * sizeof(int));
+    if (parent == NULL || queue == NULL) {
+        free(parent);
+        free(queue);
+        return false;
+    }
+
+    for (size_t i = 0; i < cellCount; ++i) parent[i] = -1;
+    start = monster->y * floor->width + monster->x;
+    target = py * floor->width + px;
+    parent[start] = start;
+    queue[tail++] = start;
+
+    while (head < tail) {
+        int current = queue[head++];
+        int x = current % floor->width;
+        int y = current / floor->width;
+
+        if (current == target) {
+            found = true;
+            break;
+        }
+
+        for (int direction = 0; direction < 4; ++direction) {
+            int nx = x + dx[direction];
+            int ny = y + dy[direction];
+            int nextIndex;
+
+            if (!map_is_inside(floor, nx, ny)) continue;
+            if (!(nx == px && ny == py) &&
+                !monster_can_move(floor, monsters, count, nx, ny, px, py)) {
+                continue;
+            }
+            if (nx == px && ny == py && !map_is_walkable(floor, nx, ny)) continue;
+
+            nextIndex = ny * floor->width + nx;
+            if (parent[nextIndex] != -1) continue;
+
+            parent[nextIndex] = current;
+            queue[tail++] = nextIndex;
+        }
+    }
+
+    if (found) {
+        int step = target;
+        while (parent[step] != start && step != start) {
+            step = parent[step];
+        }
+        if (step != start) {
+            *nextX = step % floor->width;
+            *nextY = step / floor->width;
+        } else {
+            found = false;
+        }
+    }
+
+    free(parent);
+    free(queue);
+    return found;
+}
+
+/**
+ * @brief Выполняет ход монстра с проверкой видимости и поиском пути.
+ */
 bool monster_turn(Monster *m, struct Floor *floor, int px, int py,
                   Monster *monsters, int count)
 {
-    if (m == NULL || !m->alive) return false;
+    int dx;
+    int dy;
+    int distance;
+    int nextX;
+    int nextY;
 
-    int dx = px - m->x;
-    int dy = py - m->y;
-    int dist = abs(dx) + abs(dy);
+    if (m == NULL || floor == NULL || !m->alive) return false;
 
-    /* Монстр и игрок в одной клетке — стоим. */
-    if (dist == 0) {
+    dx = px - m->x;
+    dy = py - m->y;
+    distance = abs(dx) + abs(dy);
+
+    if (distance == 0) {
         m->state = MONSTER_STATE_IDLE;
         return false;
     }
 
-    /* Игрок рядом — атакуем. Урон наносит combat.c. */
-    if (dist == 1) {
+    if (distance == 1) {
         m->state = MONSTER_STATE_ATTACK;
         return true;
     }
 
-    /* Игрок далеко — стоим. */
-    if (dist > MONSTER_SIGHT_RANGE) {
+    if (distance > MONSTER_SIGHT_RANGE ||
+        !map_has_line_of_sight(floor, (Position){ m->x, m->y },
+                              (Position){ px, py })) {
         m->state = MONSTER_STATE_IDLE;
         return false;
     }
 
-    /* Игрок в радиусе видимости — идём к нему. */
     m->state = MONSTER_STATE_CHASE;
-
-    int nx = m->x;
-    int ny = m->y;
-
-    /* Шаг по той оси, где расстояние больше. */
-    if (abs(dx) >= abs(dy)) {
-        nx += (dx > 0) ? 1 : -1;
-    } else {
-        ny += (dy > 0) ? 1 : -1;
+    if (!monster_find_next_step(floor, m, monsters, count, px, py,
+                                &nextX, &nextY)) {
+        return false;
     }
 
-    if (monster_can_move(floor, monsters, count, nx, ny, px, py)) {
-        m->x = nx;
-        m->y = ny;
-        return true;
-    }
-
-    /* Если основная ось закрыта, пробуем другую. */
-    nx = m->x;
-    ny = m->y;
-
-    if (abs(dx) >= abs(dy)) {
-        ny += (dy > 0) ? 1 : (dy < 0 ? -1 : 0);
-    } else {
-        nx += (dx > 0) ? 1 : (dx < 0 ? -1 : 0);
-    }
-
-    if ((nx != m->x || ny != m->y) &&
-        monster_can_move(floor, monsters, count, nx, ny, px, py)) {
-        m->x = nx;
-        m->y = ny;
-        return true;
-    }
-
-    return false;
+    m->x = nextX;
+    m->y = nextY;
+    return true;
 }

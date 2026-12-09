@@ -1,6 +1,7 @@
-﻿#include "dungeon.h"
+#include "dungeon.h"
 
 #include <stdlib.h>
+#include <limits.h>
 
 /* =========================
    ВНУТРЕННИЕ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
@@ -15,6 +16,9 @@
    - разные модули не мешали друг другу общим глобальным состоянием rand().
 
    Функция обновляет *state и возвращает псевдослучайное значение. */
+/**
+ * @brief Продвигает внутреннее состояние генератора подземелья.
+ */
 static unsigned int rng_next(unsigned int *state)
 {
     /* Константы из Numerical Recipes (классический LCG). */
@@ -24,6 +28,9 @@ static unsigned int rng_next(unsigned int *state)
 
 /* Возвращает случайное число в диапазоне [min, max] включительно.
    Если min > max - меняет их местами. */
+/**
+ * @brief Возвращает псевдослучайное число в заданном диапазоне.
+ */
 static int rng_range(unsigned int *state, int min, int max)
 {
     unsigned int value;
@@ -47,6 +54,9 @@ static int rng_range(unsigned int *state, int min, int max)
 
 /* Увеличивает массив этажей при необходимости.
    Новый capacity растёт в 2 раза, чтобы не делать realloc на каждый этаж. */
+/**
+ * @brief Увеличивает вместимость массива этажей.
+ */
 static bool dungeon_reserve_floors(Dungeon *dungeon, int needed)
 {
     int new_capacity;
@@ -65,7 +75,14 @@ static bool dungeon_reserve_floors(Dungeon *dungeon, int needed)
         new_capacity = 4;
     }
     while (new_capacity < needed) {
+        if (new_capacity > INT_MAX / 2) {
+            new_capacity = needed;
+            break;
+        }
         new_capacity *= 2;
+    }
+    if ((size_t)new_capacity > SIZE_MAX / sizeof(Floor)) {
+        return false;
     }
 
     new_floors = (Floor *)realloc(dungeon->floors, (size_t)new_capacity * sizeof(Floor));
@@ -80,6 +97,9 @@ static bool dungeon_reserve_floors(Dungeon *dungeon, int needed)
 
 /* Вырезает комнату: делает клетки внутри прямоугольника полом.
    Предполагается, что координаты уже проверены. */
+/**
+ * @brief Вырезает прямоугольную комнату на карте.
+ */
 static void floor_carve_room(Floor *floor, const Room *room)
 {
     int y;
@@ -98,6 +118,9 @@ static void floor_carve_room(Floor *floor, const Room *room)
 
 /* Вырезает горизонтальный коридор шириной 1 клетка.
    Оставляет существующие лестницы/двери/лифты нетронутыми. */
+/**
+ * @brief Вырезает горизонтальный коридор.
+ */
 static void floor_carve_horizontal_corridor(Floor *floor, int x1, int x2, int y)
 {
     int from;
@@ -126,6 +149,9 @@ static void floor_carve_horizontal_corridor(Floor *floor, int x1, int x2, int y)
 }
 
 /* Вырезает вертикальный коридор шириной 1 клетка. */
+/**
+ * @brief Вырезает вертикальный коридор.
+ */
 static void floor_carve_vertical_corridor(Floor *floor, int y1, int y2, int x)
 {
     int from;
@@ -155,6 +181,9 @@ static void floor_carve_vertical_corridor(Floor *floor, int y1, int y2, int x)
 /* Вырезает L-образный коридор между двумя точками.
    Случайно выбираем порядок: сначала горизонталь, потом вертикаль, или наоборот.
    Это даёт немного больше разнообразия при одинаковой логике. */
+/**
+ * @brief Соединяет две комнаты L-образным коридором.
+ */
 static void floor_carve_corridor(Floor *floor, Position from, Position to, unsigned int *rng_state)
 {
     bool horizontal_first;
@@ -177,6 +206,9 @@ static void floor_carve_corridor(Floor *floor, Position from, Position to, unsig
    - не выходит за границы карты;
    - соблюдён отступ от краёв (минимум 1 клетка для стены);
    - не пересекается с уже размещёнными комнатами. */
+/**
+ * @brief Проверяет, можно ли разместить комнату без пересечения.
+ */
 static bool floor_room_is_free(const Floor *floor, const Room *room)
 {
     int i;
@@ -207,6 +239,9 @@ static bool floor_room_is_free(const Floor *floor, const Room *room)
 }
 
 /* Полностью обнуляет структуру этажа до безопасного состояния. */
+/**
+ * @brief Сбрасывает структуру этажа в безопасное начальное состояние.
+ */
 static void floor_reset(Floor *floor)
 {
     if (floor == NULL) {
@@ -236,12 +271,18 @@ static void floor_reset(Floor *floor)
 }
 
 /* Возвращает индекс этажа в массиве по номеру (номер 1 -> индекс 0). */
+/**
+ * @brief Преобразует номер этажа в индекс массива.
+ */
 static int dungeon_floor_index(int floorNumber)
 {
     return floorNumber - 1;
 }
 
 /* Проверяет, занята ли клетка важным объектом этажа (старт/лестницы/лифт). */
+/**
+ * @brief Проверяет, зарезервирована ли клетка под старт, лестницу или лифт.
+ */
 static bool floor_is_reserved_tile(const Floor *floor, int x, int y)
 {
     if (floor == NULL) {
@@ -256,6 +297,9 @@ static bool floor_is_reserved_tile(const Floor *floor, int x, int y)
 }
 
 /* Проверяет, есть ли на клетке уже заспавненный монстр. */
+/**
+ * @brief Проверяет наличие живого монстра в клетке.
+ */
 static bool floor_has_monster_at(const Floor *floor, int x, int y)
 {
     int i;
@@ -271,6 +315,9 @@ static bool floor_has_monster_at(const Floor *floor, int x, int y)
 }
 
 /* Проверяет, есть ли на клетке сундук. */
+/**
+ * @brief Проверяет наличие сундука в клетке.
+ */
 static bool floor_has_chest_at(const Floor *floor, int x, int y)
 {
     int i;
@@ -287,6 +334,9 @@ static bool floor_has_chest_at(const Floor *floor, int x, int y)
 
 /* Подбирает случайную свободную позицию для сущности.
    Не ставит на старт, лестницы, лифт, других монстров и сундуки. */
+/**
+ * @brief Выбирает свободную клетку для размещения сущности.
+ */
 static bool floor_pick_spawn_position(Floor *floor, unsigned int *rng_state, Position *out)
 {
     int attempts;
@@ -326,6 +376,9 @@ static bool floor_pick_spawn_position(Floor *floor, unsigned int *rng_state, Pos
    УПРАВЛЕНИЕ ПОДЗЕМЕЛЬЕМ
    ========================= */
 
+/**
+ * @brief Инициализирует пустое подземелье и базовый seed.
+ */
 bool dungeon_init(Dungeon *dungeon, unsigned int seed)
 {
     if (dungeon == NULL) {
@@ -342,6 +395,9 @@ bool dungeon_init(Dungeon *dungeon, unsigned int seed)
     return true;
 }
 
+/**
+ * @brief Освобождает все созданные этажи и массив подземелья.
+ */
 void dungeon_free(Dungeon *dungeon)
 {
     int i;
@@ -363,6 +419,9 @@ void dungeon_free(Dungeon *dungeon)
     dungeon->baseSeed = 0u;
 }
 
+/**
+ * @brief Возвращает этаж по его номеру.
+ */
 Floor *dungeon_get_floor(Dungeon *dungeon, int floorNumber)
 {
     int index = dungeon_floor_index(floorNumber);
@@ -378,6 +437,9 @@ Floor *dungeon_get_floor(Dungeon *dungeon, int floorNumber)
     return &dungeon->floors[index];
 }
 
+/**
+ * @brief Вычисляет детерминированный seed для отдельного этажа.
+ */
 unsigned int dungeon_floor_seed(unsigned int baseSeed, int floorNumber)
 {
     unsigned int floor_value = (unsigned int)floorNumber;
@@ -388,6 +450,9 @@ unsigned int dungeon_floor_seed(unsigned int baseSeed, int floorNumber)
     return baseSeed ^ (floor_value * 2654435761u) ^ (floor_value << 16);
 }
 
+/**
+ * @brief Проверяет, предусмотрен ли лифт на заданном этаже.
+ */
 bool dungeon_floor_has_lift(int floorNumber)
 {
     /* Лифт стоит на первом этаже и затем на каждом 5-м: 1,5,10,15,... */
@@ -397,6 +462,9 @@ bool dungeon_floor_has_lift(int floorNumber)
     return (floorNumber == 1) || (floorNumber % 5 == 0);
 }
 
+/**
+ * @brief Создаёт и генерирует этаж, если он ещё не создан.
+ */
 bool dungeon_generate_floor(Dungeon *dungeon, int floorNumber)
 {
     int index;
@@ -514,6 +582,9 @@ bool dungeon_generate_floor(Dungeon *dungeon, int floorNumber)
     return false;
 }
 
+/**
+ * @brief Переводит подземелье на следующий этаж.
+ */
 bool dungeon_go_down(Dungeon *dungeon)
 {
     Floor *current;
@@ -541,6 +612,9 @@ bool dungeon_go_down(Dungeon *dungeon)
     return true;
 }
 
+/**
+ * @brief Переводит подземелье на предыдущий этаж.
+ */
 bool dungeon_go_up(Dungeon *dungeon)
 {
     if (dungeon == NULL || dungeon->currentFloor <= 0) {
@@ -554,6 +628,9 @@ bool dungeon_go_up(Dungeon *dungeon)
     return true;
 }
 
+/**
+ * @brief Ищет ближайший посещённый этаж с лифтом в заданном направлении.
+ */
 int dungeon_next_lift_floor(const Dungeon *dungeon, int direction)
 {
     int i;
@@ -587,6 +664,9 @@ int dungeon_next_lift_floor(const Dungeon *dungeon, int direction)
     return 0;
 }
 
+/**
+ * @brief Переводит игрока на доступный этаж через лифт.
+ */
 bool dungeon_take_lift(Dungeon *dungeon, int targetFloorNumber)
 {
     Floor *current;
@@ -631,6 +711,9 @@ bool dungeon_take_lift(Dungeon *dungeon, int targetFloorNumber)
    ЖИЗНЕННЫЙ ЦИКЛ ЭТАЖА
    ========================= */
 
+/**
+ * @brief Инициализирует этаж и выделяет память карты.
+ */
 bool floor_init(Floor *floor, int floorNumber, int width, int height, unsigned int seed)
 {
     if (floor == NULL || floorNumber < 1) {
@@ -658,6 +741,9 @@ bool floor_init(Floor *floor, int floorNumber, int width, int height, unsigned i
     return true;
 }
 
+/**
+ * @brief Освобождает память и сбрасывает данные этажа.
+ */
 void floor_free(Floor *floor)
 {
     if (floor == NULL) {
@@ -673,6 +759,9 @@ void floor_free(Floor *floor)
    ГЕНЕРАЦИЯ ЭТАЖА
    ========================= */
 
+/**
+ * @brief Генерирует непересекающиеся комнаты этажа.
+ */
 bool floor_generate_rooms(Floor *floor)
 {
     unsigned int rng_state;
@@ -724,6 +813,9 @@ bool floor_generate_rooms(Floor *floor)
     return floor->roomCount >= MIN_ROOMS;
 }
 
+/**
+ * @brief Соединяет комнаты коридорами.
+ */
 bool floor_generate_corridors(Floor *floor)
 {
     unsigned int rng_state;
@@ -754,6 +846,9 @@ bool floor_generate_corridors(Floor *floor)
     return true;
 }
 
+/**
+ * @brief Размещает начальную позицию игрока.
+ */
 bool floor_place_start(Floor *floor)
 {
     if (floor == NULL || floor->roomCount <= 0) {
@@ -765,6 +860,9 @@ bool floor_place_start(Floor *floor)
     return map_is_inside(floor, floor->startPosition.x, floor->startPosition.y);
 }
 
+/**
+ * @brief Размещает лестницы и лифт на этаже.
+ */
 bool floor_place_stairs(Floor *floor)
 {
     int farthest_index;
@@ -883,6 +981,9 @@ bool floor_place_stairs(Floor *floor)
 
     return true;
 }
+/**
+ * @brief Проверяет связность двух точек на карте.
+ */
 bool floor_is_reachable(const Floor *floor, Position from, Position to)
 {
     int width;
@@ -973,60 +1074,31 @@ bool floor_is_reachable(const Floor *floor, Position from, Position to)
     return false;
 }
 
-bool floor_find_free_position(const Floor *floor, Position *out)
+/**
+ * @brief Находит свободную клетку с продвижением seed этажа.
+ */
+bool floor_find_free_position(Floor *floor, Position *out)
 {
     unsigned int rng_state;
-    int attempts;
-    int max_attempts;
+    bool found;
 
     if (floor == NULL || out == NULL || floor->tiles == NULL) {
         return false;
     }
 
-    /* Для выбора позиции используем seed этажа как основу,
-       но сдвигаем его, чтобы не получать одну и ту же точку при каждом вызове
-       в рамках одного процесса генерации. Вызывающая сторона может
-       дополнительно варьировать результат через собственный RNG.
-       Здесь делаем простой перебор случайных кандидатов. */
+    /* Продвигаем seed этажа, чтобы последовательные вызовы не возвращали
+       одну и ту же позицию. Проверка выполняется с учётом уже занятых клеток. */
     rng_state = floor->seed ^ 0xA5A5A5A5u;
-    if (rng_state == 0u) {
-        rng_state = 1u;
-    }
+    if (rng_state == 0u) rng_state = 1u;
 
-    max_attempts = floor->width * floor->height;
-    for (attempts = 0; attempts < max_attempts; attempts++) {
-        int x = rng_range(&rng_state, 1, floor->width - 2);
-        int y = rng_range(&rng_state, 1, floor->height - 2);
-        const Tile *tile = map_tile_at_const(floor, x, y);
-
-        if (tile == NULL) {
-            continue;
-        }
-
-        /* Подходит только обычный пол. */
-        if (tile->type != TILE_FLOOR) {
-            continue;
-        }
-
-        /* Не ставим на старт и не ставим на лестницы. */
-        if (x == floor->startPosition.x && y == floor->startPosition.y) {
-            continue;
-        }
-        if (x == floor->stairsDown.x && y == floor->stairsDown.y) {
-            continue;
-        }
-        if (x == floor->stairsUp.x && y == floor->stairsUp.y) {
-            continue;
-        }
-
-        out->x = x;
-        out->y = y;
-        return true;
-    }
-
-    return false;
+    found = floor_pick_spawn_position(floor, &rng_state, out);
+    floor->seed = rng_state;
+    return found;
 }
 
+/**
+ * @brief Размещает монстров и босса на этаже.
+ */
 bool floor_spawn_monsters(Floor *floor)
 {
     unsigned int rng_state;
@@ -1106,6 +1178,9 @@ bool floor_spawn_monsters(Floor *floor)
     return true;
 }
 
+/**
+ * @brief Размещает сундуки и генерирует их добычу.
+ */
 bool floor_spawn_chests(Floor *floor)
 {
     unsigned int rng_state;

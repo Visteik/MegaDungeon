@@ -1,4 +1,4 @@
-﻿#ifndef DUNGEON_H
+#ifndef DUNGEON_H
 #define DUNGEON_H
 
 #include "map.h"
@@ -10,11 +10,7 @@
    ========================= */
 #define MAX_MONSTERS_PER_FLOOR 16
 #define MIN_MONSTERS_PER_FLOOR 3
-/* MAX_CHESTS_PER_FLOOR уже определён в item.h (лимит массива сундуков на этаже).
-   Здесь задаём только минимальное количество для генератора. */
-#ifndef MAX_CHESTS_PER_FLOOR
-#define MAX_CHESTS_PER_FLOOR 5
-#endif
+/* MAX_CHESTS_PER_FLOOR определяется в item.h. */
 #define MIN_CHESTS_PER_FLOOR 1
 
 /* =========================
@@ -27,7 +23,7 @@
    Доступ к клетке: tiles[y * width + x].
    Такой формат проще выделять/освобождать одной парой malloc/free.
 */
-typedef struct Floor {
+typedef struct Floor  {
     int floorNumber;           /* Номер этажа (1, 2, 3, ...). 0 - не инициализирован */
     int width;                 /* Ширина карты */
     int height;                /* Высота карты */
@@ -146,9 +142,9 @@ bool floor_place_stairs(Floor *floor);
 /* Проверяет, что из точки from можно дойти до to по проходимым клеткам. */
 bool floor_is_reachable(const Floor *floor, Position from, Position to);
 
-/* Находит случайную свободную клетку пола (для спавна монстров/предметов).
-   Записывает результат в out. Возвращает false, если свободных клеток нет. */
-bool floor_find_free_position(const Floor *floor, Position *out);
+/* Находит случайную свободную клетку пола с учётом уже занятых позиций.
+   Продвигает seed этажа. Возвращает false, если свободных клеток нет. */
+bool floor_find_free_position(Floor *floor, Position *out);
 
 /* ---------- Спавн монстров и сундуков ---------- */
 

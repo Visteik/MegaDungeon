@@ -165,4 +165,4 @@ typedef enum {
     COLOR_WHITE
 } ConsoleColor;
 
-#endif // COMMON_Hh
+#endif // COMMON_H

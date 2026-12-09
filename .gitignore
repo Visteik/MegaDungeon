@@ -27,3 +27,5 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+# Исполняемый файл игры
+dungeon_descent

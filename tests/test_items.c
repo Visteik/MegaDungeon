@@ -3,6 +3,9 @@
 #include "player.h"
 #include "item.h"
 
+/**
+ * @brief Выполняет проверку main для автоматического тестирования проекта.
+ */
 int main(void) {
     Player p;
     player_init(&p, "Lancelot", 0, 0);

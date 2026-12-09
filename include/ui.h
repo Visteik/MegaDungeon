@@ -2,9 +2,7 @@
 #define UI_H
 #include "dungeon.h"
 #include "player.h"
-#include <common.h>
-#define UI_TEST_MAP_WIDTH 12
-#define UI_TEST_MAP_HEIGHT 7
+#include "common.h"
 // Команды игрока
 
 typedef enum{
@@ -18,7 +16,7 @@ typedef enum{
     UI_CMD_STATS,
     UI_CMD_MAP,
     UI_CMD_BACK,
-    UI_CMD_EXIT    
+    UI_CMD_EXIT
 } UICommand;
 
 //Выбор в главном меню
@@ -43,13 +41,13 @@ UICommand ui_get_input(void); //Получение команды игрока
 
 void ui_shutdown(void); //	Завершение работы интерфейса
 
-void ui_draw_elevator_menu();
+void ui_draw_elevator_menu(void);
 
-void ui_draw_game(unsigned int turn, 
-                    Position playerPosition, 
+void ui_draw_game(unsigned int turn,
+                    Position playerPosition,
                     const Floor *floor);
 
-void ui_draw_dungeon_map(const Dungeon *dungeon);    
+void ui_draw_dungeon_map(const Dungeon *dungeon);
 
 void ui_draw_stats(const Player *player);
 
@@ -64,6 +62,8 @@ void ui_wait_for_enter(void);
 /* функции инвентаря */
 void ui_draw_inventory(const Player *player);
 int ui_get_inventory_choice(int itemCount);
+/** @brief Запрашивает слот экипировки для снятия; возвращает -1 при отмене. */
+int ui_get_equipment_slot_choice(void);
 int ui_get_item_action(const Item *item);
 
 

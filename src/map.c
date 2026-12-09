@@ -1,6 +1,7 @@
-﻿#include "dungeon.h"
+#include "dungeon.h"
 
 #include <stdlib.h>
+#include <limits.h>
 
 /* =========================
    ВНУТРЕННИЕ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
@@ -8,6 +9,9 @@
 
 /* Превращает координаты (x, y) в индекс одномерного массива.
    Предполагается, что координаты уже проверены через map_is_inside(). */
+/**
+ * @brief Преобразует координаты карты в индекс одномерного массива.
+ */
 static int map_index(const Floor *floor, int x, int y)
 {
     return y * floor->width + x;
@@ -15,6 +19,9 @@ static int map_index(const Floor *floor, int x, int y)
 
 /* Возвращает знак числа: -1, 0 или 1.
    Нужен для шага алгоритма Брезенхэма. */
+/**
+ * @brief Возвращает знак целого числа.
+ */
 static int sign_int(int value)
 {
     if (value < 0) {
@@ -30,17 +37,24 @@ static int sign_int(int value)
    ИНИЦИАЛИЗАЦИЯ И ПАМЯТЬ
    ========================= */
 
+/**
+ * @brief Выделяет память и инициализирует клетки карты.
+ */
 bool map_init(Floor *floor, int width, int height)
 {
     size_t count;
     size_t i;
 
     /* Защита от некорректных аргументов. */
-    if (floor == NULL || width <= 0 || height <= 0) {
+    if (floor == NULL || width <= 0 || height <= 0 ||
+        (size_t)width > SIZE_MAX / (size_t)height) {
         return false;
     }
 
     count = (size_t)width * (size_t)height;
+    if (count > (size_t)INT_MAX || count > SIZE_MAX / sizeof(Tile)) {
+        return false;
+    }
     floor->tiles = (Tile *)malloc(count * sizeof(Tile));
     if (floor->tiles == NULL) {
         return false;
@@ -59,6 +73,9 @@ bool map_init(Floor *floor, int width, int height)
     return true;
 }
 
+/**
+ * @brief Освобождает память карты.
+ */
 void map_free(Floor *floor)
 {
     if (floor == NULL) {
@@ -71,6 +88,9 @@ void map_free(Floor *floor)
     floor->height = 0;
 }
 
+/**
+ * @brief Заполняет карту указанным типом клеток.
+ */
 void map_fill(Floor *floor, TileType type)
 {
     int y;
@@ -93,6 +113,9 @@ void map_fill(Floor *floor, TileType type)
    ДОСТУП К КЛЕТКАМ
    ========================= */
 
+/**
+ * @brief Проверяет, находятся ли координаты внутри карты.
+ */
 bool map_is_inside(const Floor *floor, int x, int y)
 {
     if (floor == NULL) {
@@ -102,6 +125,9 @@ bool map_is_inside(const Floor *floor, int x, int y)
     return x >= 0 && y >= 0 && x < floor->width && y < floor->height;
 }
 
+/**
+ * @brief Возвращает изменяемую клетку карты.
+ */
 Tile *map_tile_at(Floor *floor, int x, int y)
 {
     if (!map_is_inside(floor, x, y) || floor->tiles == NULL) {
@@ -111,6 +137,9 @@ Tile *map_tile_at(Floor *floor, int x, int y)
     return &floor->tiles[map_index(floor, x, y)];
 }
 
+/**
+ * @brief Возвращает константную клетку карты.
+ */
 const Tile *map_tile_at_const(const Floor *floor, int x, int y)
 {
     if (!map_is_inside(floor, x, y) || floor->tiles == NULL) {
@@ -120,6 +149,9 @@ const Tile *map_tile_at_const(const Floor *floor, int x, int y)
     return &floor->tiles[map_index(floor, x, y)];
 }
 
+/**
+ * @brief Изменяет тип клетки карты.
+ */
 bool map_set_tile(Floor *floor, int x, int y, TileType type)
 {
     Tile *tile = map_tile_at(floor, x, y);
@@ -132,6 +164,9 @@ bool map_set_tile(Floor *floor, int x, int y, TileType type)
     return true;
 }
 
+/**
+ * @brief Проверяет, является ли клетка проходимой.
+ */
 bool map_is_walkable(const Floor *floor, int x, int y)
 {
     const Tile *tile = map_tile_at_const(floor, x, y);
@@ -153,6 +188,9 @@ bool map_is_walkable(const Floor *floor, int x, int y)
    ТУМАН ВОЙНЫ И ВИДИМОСТЬ
    ========================= */
 
+/**
+ * @brief Проверяет прямую видимость между двумя клетками.
+ */
 bool map_has_line_of_sight(const Floor *floor, Position from, Position to)
 {
     int x;
@@ -216,6 +254,9 @@ bool map_has_line_of_sight(const Floor *floor, Position from, Position to)
     }
 }
 
+/**
+ * @brief Обновляет видимость и исследованность клеток вокруг игрока.
+ */
 void map_update_visibility(Floor *floor, Position player, int radius)
 {
     int y;
@@ -286,6 +327,9 @@ void map_update_visibility(Floor *floor, Position player, int radius)
     }
 }
 
+/**
+ * @brief Проверяет текущую видимость клетки.
+ */
 bool map_is_visible(const Floor *floor, int x, int y)
 {
     const Tile *tile = map_tile_at_const(floor, x, y);
@@ -297,6 +341,9 @@ bool map_is_visible(const Floor *floor, int x, int y)
     return tile->visible;
 }
 
+/**
+ * @brief Проверяет, исследовал ли игрок клетку ранее.
+ */
 bool map_is_explored(const Floor *floor, int x, int y)
 {
     const Tile *tile = map_tile_at_const(floor, x, y);
@@ -312,6 +359,9 @@ bool map_is_explored(const Floor *floor, int x, int y)
    ГЕОМЕТРИЯ КОМНАТ
    ========================= */
 
+/**
+ * @brief Проверяет пересечение двух прямоугольных комнат с отступом.
+ */
 bool room_intersects(const Room *a, const Room *b, int padding)
 {
     int left_a;
@@ -350,6 +400,9 @@ bool room_intersects(const Room *a, const Room *b, int padding)
     return true;
 }
 
+/**
+ * @brief Проверяет, находится ли точка внутри комнаты.
+ */
 bool room_contains(const Room *room, int x, int y)
 {
     if (room == NULL) {
@@ -362,6 +415,9 @@ bool room_contains(const Room *room, int x, int y)
            y < room->y + room->height;
 }
 
+/**
+ * @brief Вычисляет центральную клетку комнаты.
+ */
 Position room_center(const Room *room)
 {
     Position center;

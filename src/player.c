@@ -1,6 +1,9 @@
 #include "player.h"
 #include <string.h>
 
+/**
+ * @brief Создаёт персонажа с начальными характеристиками и пустым инвентарём.
+ */
 ActionResult player_init(Player *player, const char *name, int startX, int startY) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -36,6 +39,9 @@ ActionResult player_init(Player *player, const char *name, int startX, int start
     return RESULT_OK;
 }
 
+/**
+ * @brief Пересчитывает итоговые характеристики с учётом экипировки.
+ */
 void player_recalculate_stats(Player *player) {
     if (player == NULL) {
         return;
@@ -77,6 +83,9 @@ void player_recalculate_stats(Player *player) {
     }
 }
 
+/**
+ * @brief Уменьшает здоровье персонажа с защитой от отрицательного значения.
+ */
 ActionResult player_take_damage(Player *player, int damage) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -88,14 +97,18 @@ ActionResult player_take_damage(Player *player, int damage) {
         return RESULT_ERR_DEAD;
     }
 
-    player->health -= damage;
-    if (player->health < 0) {
+    if (damage >= player->health) {
         player->health = 0;
+    } else {
+        player->health -= damage;
     }
 
     return RESULT_OK;
 }
 
+/**
+ * @brief Восстанавливает здоровье, не превышая максимальное значение.
+ */
 ActionResult player_heal(Player *player, int amount) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -107,14 +120,18 @@ ActionResult player_heal(Player *player, int amount) {
         return RESULT_ERR_DEAD;
     }
 
-    player->health += amount;
-    if (player->health > player->maxHealth) {
+    if (amount >= player->maxHealth - player->health) {
         player->health = player->maxHealth;
+    } else {
+        player->health += amount;
     }
 
     return RESULT_OK;
 }
 
+/**
+ * @brief Проверяет, жив ли персонаж.
+ */
 bool player_is_alive(const Player *player) {
     if (player == NULL) {
         return false;
@@ -122,6 +139,9 @@ bool player_is_alive(const Player *player) {
     return player->health > 0;
 }
 
+/**
+ * @brief Возвращает требуемый опыт для следующего уровня.
+ */
 int player_get_exp_requirement(int level) {
     if (level < 1) {
         level = 1;
@@ -129,6 +149,9 @@ int player_get_exp_requirement(int level) {
     return PLAYER_BASE_EXP_REQ * level;
 }
 
+/**
+ * @brief Повышает уровень и базовые характеристики персонажа.
+ */
 ActionResult player_level_up(Player *player) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -149,6 +172,9 @@ ActionResult player_level_up(Player *player) {
     return RESULT_OK;
 }
 
+/**
+ * @brief Начисляет опыт и обрабатывает повышение уровня.
+ */
 ActionResult player_add_experience(Player *player, int exp) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -169,6 +195,9 @@ ActionResult player_add_experience(Player *player, int exp) {
     return RESULT_OK;
 }
 
+/**
+ * @brief Копирует текущие характеристики в структуру PlayerStats.
+ */
 ActionResult player_get_stats(const Player *player, PlayerStats *outStats) {
     if (player == NULL || outStats == NULL) {
         return RESULT_ERR_NULL;

@@ -1,12 +1,21 @@
 #include "combat.h"
 
+#include <limits.h>
+
+/**
+ * @brief Рассчитывает итоговый урон с учётом защиты.
+ */
 int combat_calculate_damage(int attack, int defense)
 {
-    int damage = attack - defense;
-    if (damage < 1) damage = 1;
-    return damage;
+    long long damage = (long long)attack - (long long)defense;
+    if (damage < 1) return 1;
+    if (damage > INT_MAX) return INT_MAX;
+    return (int)damage;
 }
 
+/**
+ * @brief Наносит урон выбранному монстру.
+ */
 int combat_attack(Monster *target, int attack)
 {
     if (!target || !target->alive) return 0;
@@ -16,12 +25,18 @@ int combat_attack(Monster *target, int attack)
     return damage;
 }
 
+/**
+ * @brief Рассчитывает урон монстра по защите игрока.
+ */
 int combat_monster_attack(const Monster *attacker, int player_defense)
 {
     if (!attacker || !attacker->alive) return 0;
     return combat_calculate_damage(attacker->damage, player_defense);
 }
 
+/**
+ * @brief Выполняет действия всех живых монстров в течение фазы.
+ */
 int combat_monster_phase(Monster *monsters, int count, struct Floor *floor,
                          int px, int py, int player_defense, int *player_hp)
 {
@@ -51,6 +66,9 @@ int combat_monster_phase(Monster *monsters, int count, struct Floor *floor,
     return total_damage;
 }
 
+/**
+ * @brief Возвращает награду опыта за побеждённого монстра.
+ */
 int combat_reward_exp(const Monster *m)
 {
     if (!m || m->alive) return 0;

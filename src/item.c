@@ -1,7 +1,11 @@
 #include "item.h"
 #include "player.h"
 #include <string.h>
+#include <limits.h>
 
+/**
+ * @brief Создаёт предмет и заполняет его базовые поля.
+ */
 Item item_create(int id, const char *name, ItemType type, ItemRarity rarity,
                  int dmgBonus, int defBonus, int hpBonus, int quantity, bool isUsable) {
     Item item;
@@ -27,6 +31,9 @@ Item item_create(int id, const char *name, ItemType type, ItemRarity rarity,
    ГЕНЕРАЦИЯ ДОБЫЧИ
    ========================= */
 
+/**
+ * @brief Продвигает состояние детерминированного генератора случайных чисел.
+ */
 unsigned int item_random_next(unsigned int *state) {
     if (state == NULL) {
         return 0;
@@ -45,6 +52,9 @@ unsigned int item_random_next(unsigned int *state) {
     return x;
 }
 
+/**
+ * @brief Возвращает псевдослучайное целое число в заданном диапазоне.
+ */
 int item_random_range(unsigned int *state, int minValue, int maxValue) {
     if (minValue > maxValue) {
         int tmp = minValue;
@@ -52,16 +62,20 @@ int item_random_range(unsigned int *state, int minValue, int maxValue) {
         maxValue = tmp;
     }
 
-    unsigned int span = (unsigned int)(maxValue - minValue) + 1u;
+    uint64_t span = (uint64_t)((int64_t)maxValue - (int64_t)minValue) + 1u;
     if (state == NULL) {
         return minValue;
     }
 
-    return minValue + (int)(item_random_next(state) % span);
+    return (int)((int64_t)minValue +
+                 (int64_t)((uint64_t)item_random_next(state) % span));
 }
 
+/**
+ * @brief Проверяет вероятность с помощью переданного генератора.
+ */
 bool item_random_chance(unsigned int *state, float chance) {
-    if (state == NULL || chance <= 0.0f) {
+    if (state == NULL || !(chance > 0.0f)) {
         return false;
     }
     if (chance >= 1.0f) {
@@ -72,6 +86,9 @@ bool item_random_chance(unsigned int *state, float chance) {
     return (item_random_next(state) % 10000u) < threshold;
 }
 
+/**
+ * @brief Возвращает текстовое название редкости предмета.
+ */
 const char *item_rarity_name(ItemRarity rarity) {
     switch (rarity) {
         case RARITY_COMMON:    return "Common";
@@ -83,6 +100,9 @@ const char *item_rarity_name(ItemRarity rarity) {
     }
 }
 
+/**
+ * @brief Возвращает текстовое название типа предмета.
+ */
 const char *item_type_name(ItemType type) {
     switch (type) {
         case ITEM_WEAPON:    return "Weapon";
@@ -95,6 +115,9 @@ const char *item_type_name(ItemType type) {
     }
 }
 
+/**
+ * @brief Подбирает название предмета по типу и редкости.
+ */
 static const char *item_name_for(ItemType type, ItemRarity rarity) {
     static const char *const names[6][5] = {
         { "Rusty Dagger",  "Short Sword",   "Longsword",    "Warblade",     "Dragonfang" },
@@ -118,6 +141,9 @@ static const char *item_name_for(ItemType type, ItemRarity rarity) {
     return names[typeIndex][rarityIndex];
 }
 
+/**
+ * @brief Возвращает базовый бюджет характеристик для редкости.
+ */
 static int item_rarity_power(ItemRarity rarity) {
     switch (rarity) {
         case RARITY_COMMON:    return 6;
@@ -129,6 +155,9 @@ static int item_rarity_power(ItemRarity rarity) {
     }
 }
 
+/**
+ * @brief Вычисляет бюджет характеристик с учётом глубины этажа.
+ */
 static int item_stat_budget(ItemRarity rarity, int floorLevel) {
     int depth = (floorLevel < 1) ? 1 : floorLevel;
     int power = item_rarity_power(rarity);
@@ -137,6 +166,9 @@ static int item_stat_budget(ItemRarity rarity, int floorLevel) {
     return (budget < 1) ? 1 : budget;
 }
 
+/**
+ * @brief Выбирает редкость предмета с учётом номера этажа.
+ */
 ItemRarity item_roll_rarity(unsigned int *seed, int floorLevel) {
     int depth = (floorLevel < 1) ? 1 : floorLevel;
 
@@ -169,6 +201,9 @@ ItemRarity item_roll_rarity(unsigned int *seed, int floorLevel) {
     return RARITY_COMMON;
 }
 
+/**
+ * @brief Выбирает тип предмета по весам генерации.
+ */
 static ItemType item_roll_type(unsigned int *seed) {
     static const int weights[6] = { 22, 18, 12, 12, 14, 22 };
     int total = 0;
@@ -190,6 +225,9 @@ static ItemType item_roll_type(unsigned int *seed) {
     return ITEM_WEAPON;
 }
 
+/**
+ * @brief Генерирует зелье с величиной восстановления здоровья.
+ */
 ActionResult item_generate_potion(Item *out, int id, ItemRarity rarity,
                                   int floorLevel, unsigned int *seed) {
     if (out == NULL || seed == NULL) {
@@ -215,6 +253,9 @@ ActionResult item_generate_potion(Item *out, int id, ItemRarity rarity,
     return RESULT_OK;
 }
 
+/**
+ * @brief Генерирует предмет заданного типа и редкости.
+ */
 ActionResult item_generate_typed(Item *out, int id, ItemType type, ItemRarity rarity,
                                  int floorLevel, unsigned int *seed) {
     if (out == NULL || seed == NULL) {
@@ -306,6 +347,9 @@ ActionResult item_generate_typed(Item *out, int id, ItemType type, ItemRarity ra
     return RESULT_OK;
 }
 
+/**
+ * @brief Генерирует случайный предмет для указанного этажа.
+ */
 ActionResult item_generate(Item *out, int id, int floorLevel, unsigned int *seed) {
     if (out == NULL || seed == NULL) {
         return RESULT_ERR_NULL;
@@ -320,6 +364,9 @@ ActionResult item_generate(Item *out, int id, int floorLevel, unsigned int *seed
     return item_generate_typed(out, id, type, rarity, floorLevel, seed);
 }
 
+/**
+ * @brief Проверяет, можно ли надеть предмет.
+ */
 bool item_is_equippable(const Item *item) {
     EquipmentSlot slot;
 
@@ -330,6 +377,9 @@ bool item_is_equippable(const Item *item) {
     return item_type_to_slot(item->type, &slot) == RESULT_OK;
 }
 
+/**
+ * @brief Инициализирует инвентарь с заданной вместимостью.
+ */
 ActionResult inventory_init(Inventory *inv, int capacity) {
     if (inv == NULL) {
         return RESULT_ERR_NULL;
@@ -344,6 +394,9 @@ ActionResult inventory_init(Inventory *inv, int capacity) {
     return RESULT_OK;
 }
 
+/**
+ * @brief Проверяет, заполнен ли инвентарь.
+ */
 bool inventory_is_full(const Inventory *inv) {
     if (inv == NULL) {
         return true;
@@ -351,6 +404,9 @@ bool inventory_is_full(const Inventory *inv) {
     return inv->itemCount >= inv->capacity;
 }
 
+/**
+ * @brief Находит предмет по идентификатору в изменяемом инвентаре.
+ */
 Item *inventory_find_item(Inventory *inv, int itemId) {
     if (inv == NULL) {
         return NULL;
@@ -363,6 +419,9 @@ Item *inventory_find_item(Inventory *inv, int itemId) {
     return NULL;
 }
 
+/**
+ * @brief Находит предмет по идентификатору в константном инвентаре.
+ */
 const Item *inventory_find_item_const(const Inventory *inv, int itemId) {
     if (inv == NULL) {
         return NULL;
@@ -375,6 +434,9 @@ const Item *inventory_find_item_const(const Inventory *inv, int itemId) {
     return NULL;
 }
 
+/**
+ * @brief Добавляет предмет в инвентарь атомарно, соблюдая лимит стека.
+ */
 ActionResult inventory_add_item(Inventory *inv, const Item *item) {
     if (inv == NULL || item == NULL) {
         return RESULT_ERR_NULL;
@@ -383,25 +445,52 @@ ActionResult inventory_add_item(Inventory *inv, const Item *item) {
         return RESULT_ERR_INVALID_ARG;
     }
 
+    if (inv->capacity <= 0 || inv->capacity > DEFAULT_INVENTORY_CAPACITY ||
+        inv->itemCount < 0 || inv->itemCount > inv->capacity) {
+        return RESULT_ERR_INVALID_ARG;
+    }
+
+    /* Расходуемые предметы одного ID складываются, но не превышают лимит. */
+    Inventory updated = *inv;
+    int remaining = item->quantity;
+
     if (item->isUsable) {
-        Item *existing = inventory_find_item(inv, item->id);
-        if (existing != NULL) {
-            if (existing->quantity + item->quantity <= MAX_ITEM_STACK) {
-                existing->quantity += item->quantity;
-                return RESULT_OK;
+        for (int i = 0; i < updated.itemCount && remaining > 0; ++i) {
+            Item *existing = &updated.items[i];
+            if (existing->id != item->id || !existing->isUsable) continue;
+            int room = MAX_ITEM_STACK - existing->quantity;
+            int moved = (remaining < room) ? remaining : room;
+            if (moved > 0) {
+                existing->quantity += moved;
+                remaining -= moved;
             }
         }
+    } else if (remaining != 1) {
+        return RESULT_ERR_INVALID_ARG;
     }
 
-    if (inventory_is_full(inv)) {
-        return RESULT_ERR_FULL;
+    while (remaining > 0) {
+        if (updated.itemCount >= updated.capacity) {
+            return RESULT_ERR_FULL;
+        }
+        updated.items[updated.itemCount] = *item;
+        if (item->isUsable && remaining > MAX_ITEM_STACK) {
+            updated.items[updated.itemCount].quantity = MAX_ITEM_STACK;
+            remaining -= MAX_ITEM_STACK;
+        } else {
+            updated.items[updated.itemCount].quantity = remaining;
+            remaining = 0;
+        }
+        updated.itemCount++;
     }
 
-    inv->items[inv->itemCount] = *item;
-    inv->itemCount++;
+    *inv = updated;
     return RESULT_OK;
 }
 
+/**
+ * @brief Удаляет заданное количество предмета по идентификатору.
+ */
 ActionResult inventory_remove_item(Inventory *inv, int itemId, int quantity) {
     if (inv == NULL) {
         return RESULT_ERR_NULL;
@@ -410,32 +499,45 @@ ActionResult inventory_remove_item(Inventory *inv, int itemId, int quantity) {
         return RESULT_ERR_INVALID_ARG;
     }
 
-    int foundIndex = -1;
+    int totalQuantity = 0;
     for (int i = 0; i < inv->itemCount; ++i) {
         if (inv->items[i].id == itemId) {
-            foundIndex = i;
-            break;
+            if (inv->items[i].quantity > INT_MAX - totalQuantity) {
+                totalQuantity = INT_MAX;
+                break;
+            }
+            totalQuantity += inv->items[i].quantity;
         }
     }
+    if (totalQuantity == 0) return RESULT_ERR_NOT_FOUND;
+    if (totalQuantity < quantity) return RESULT_ERR_INVALID_ARG;
 
-    if (foundIndex == -1) {
-        return RESULT_ERR_NOT_FOUND;
-    }
+    int remaining = quantity;
+    for (int i = 0; i < inv->itemCount && remaining > 0;) {
+        if (inv->items[i].id != itemId) {
+            ++i;
+            continue;
+        }
 
-    if (inv->items[foundIndex].quantity > quantity) {
-        inv->items[foundIndex].quantity -= quantity;
-        return RESULT_OK;
+        if (inv->items[i].quantity > remaining) {
+            inv->items[i].quantity -= remaining;
+            remaining = 0;
+        } else {
+            remaining -= inv->items[i].quantity;
+            for (int j = i; j < inv->itemCount - 1; ++j) {
+                inv->items[j] = inv->items[j + 1];
+            }
+            --inv->itemCount;
+            memset(&inv->items[inv->itemCount], 0, sizeof(Item));
+        }
     }
-
-    for (int i = foundIndex; i < inv->itemCount - 1; ++i) {
-        inv->items[i] = inv->items[i + 1];
-    }
-    memset(&inv->items[inv->itemCount - 1], 0, sizeof(Item));
-    inv->itemCount--;
 
     return RESULT_OK;
 }
 
+/**
+ * @brief Использует расходуемый предмет и удаляет его из инвентаря.
+ */
 ActionResult item_use(Player *player, int itemId) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -462,6 +564,9 @@ ActionResult item_use(Player *player, int itemId) {
     return inventory_remove_item(&player->inventory, itemId, 1);
 }
 
+/**
+ * @brief Определяет слот экипировки для типа предмета.
+ */
 ActionResult item_type_to_slot(ItemType type, EquipmentSlot *outSlot) {
     if (outSlot == NULL) {
         return RESULT_ERR_NULL;
@@ -488,6 +593,9 @@ ActionResult item_type_to_slot(ItemType type, EquipmentSlot *outSlot) {
     }
 }
 
+/**
+ * @brief Надевает предмет и безопасно заменяет предмет в том же слоте.
+ */
 ActionResult equipment_equip(Player *player, int itemId) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -504,6 +612,8 @@ ActionResult equipment_equip(Player *player, int itemId) {
         return slotRes;
     }
 
+    /* Снимок нужен для атомарной замены: при нехватке места состояние не меняется. */
+    Player backup = *player;
     Item newEquip = *invItem;
     newEquip.quantity = 1;
 
@@ -516,18 +626,20 @@ ActionResult equipment_equip(Player *player, int itemId) {
         Item oldEquip = player->equipment.slots[slot];
         ActionResult addRes = inventory_add_item(&player->inventory, &oldEquip);
         if (addRes != RESULT_OK) {
-            inventory_add_item(&player->inventory, &newEquip);
+            *player = backup;
             return addRes;
         }
     }
 
     player->equipment.slots[slot] = newEquip;
     player->equipment.hasItem[slot] = true;
-
     player_recalculate_stats(player);
     return RESULT_OK;
 }
 
+/**
+ * @brief Снимает предмет из выбранного слота и помещает его в инвентарь.
+ */
 ActionResult equipment_unequip(Player *player, EquipmentSlot slot) {
     if (player == NULL) {
         return RESULT_ERR_NULL;
@@ -556,6 +668,9 @@ ActionResult equipment_unequip(Player *player, EquipmentSlot slot) {
    ГЕНЕРАЦИЯ СУНДУКОВ
    ========================= */
 
+/**
+ * @brief Проверяет, занята ли позиция другим сундуком.
+ */
 static bool chest_position_used(const Chest *chests, int count, Position pos) {
     for (int i = 0; i < count; ++i) {
         if (chests[i].pos.x == pos.x && chests[i].pos.y == pos.y) {
@@ -565,6 +680,9 @@ static bool chest_position_used(const Chest *chests, int count, Position pos) {
     return false;
 }
 
+/**
+ * @brief Выбирает редкость сундука с учётом глубины.
+ */
 ItemRarity chest_roll_rarity(unsigned int *seed, int floorLevel) {
     int depth = (floorLevel < 1) ? 1 : floorLevel;
 
@@ -597,6 +715,9 @@ ItemRarity chest_roll_rarity(unsigned int *seed, int floorLevel) {
     return RARITY_COMMON;
 }
 
+/**
+ * @brief Определяет количество предметов в сундуке.
+ */
 int chest_roll_loot_count(ItemRarity rarity, unsigned int *seed) {
     int count = 1;
 
@@ -631,6 +752,9 @@ int chest_roll_loot_count(ItemRarity rarity, unsigned int *seed) {
     return count;
 }
 
+/**
+ * @brief Генерирует содержимое сундука и уникальные идентификаторы предметов.
+ */
 ActionResult chest_generate_loot(Chest *chest, int floorLevel,
                                  int *nextItemId, unsigned int *seed) {
     if (chest == NULL || nextItemId == NULL || seed == NULL) {
@@ -676,6 +800,9 @@ ActionResult chest_generate_loot(Chest *chest, int floorLevel,
     return RESULT_OK;
 }
 
+/**
+ * @brief Создаёт сундук в заданной позиции и генерирует его добычу.
+ */
 ActionResult chest_generate(Chest *chest, Position pos, int floorLevel,
                             int *nextItemId, unsigned int *seed) {
     if (chest == NULL || nextItemId == NULL || seed == NULL) {
@@ -693,6 +820,9 @@ ActionResult chest_generate(Chest *chest, Position pos, int floorLevel,
     return chest_generate_loot(chest, floorLevel, nextItemId, seed);
 }
 
+/**
+ * @brief Создаёт несколько сундуков на этаже в свободных позициях.
+ */
 int chest_generate_floor(Chest *chests, int maxChests,
                          const Position *positions, int positionCount,
                          int floorLevel, int *nextItemId, unsigned int *seed) {
@@ -748,6 +878,9 @@ int chest_generate_floor(Chest *chests, int maxChests,
     return created;
 }
 
+/**
+ * @brief Атомарно переносит всю добычу сундука в инвентарь.
+ */
 ActionResult chest_open(Chest *chest, Player *player) {
     if (chest == NULL || player == NULL) {
         return RESULT_ERR_NULL;
@@ -762,18 +895,24 @@ ActionResult chest_open(Chest *chest, Player *player) {
         return RESULT_ERR_INVALID_ARG;
     }
 
-    int freeSlots = player->inventory.capacity - player->inventory.itemCount;
-    if (freeSlots < chest->lootCount) {
-        return RESULT_ERR_FULL;
+    if (player->inventory.capacity < 1 ||
+        player->inventory.capacity > DEFAULT_INVENTORY_CAPACITY ||
+        player->inventory.itemCount < 0 ||
+        player->inventory.itemCount > player->inventory.capacity) {
+        return RESULT_ERR_INVALID_ARG;
     }
 
+    /* Сначала проверяем всю добычу на копии инвентаря: сундук не должен
+       открываться частично, если один из предметов не помещается. */
+    Inventory updatedInventory = player->inventory;
     for (int i = 0; i < chest->lootCount; ++i) {
-        ActionResult res = inventory_add_item(&player->inventory, &chest->loot[i]);
+        ActionResult res = inventory_add_item(&updatedInventory, &chest->loot[i]);
         if (res != RESULT_OK) {
             return res;
         }
     }
 
+    player->inventory = updatedInventory;
     chest->lootCount = 0;
     chest->isOpened = true;
     memset(chest->loot, 0, sizeof(chest->loot));

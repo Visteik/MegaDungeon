@@ -1,8 +1,12 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "player.h"
 #include "item.h"
 
+/**
+ * @brief Выполняет проверку item_stats_valid для автоматического тестирования проекта.
+ */
 static bool item_stats_valid(const Item *item) {
     if (item == NULL) {
         return false;
@@ -29,6 +33,9 @@ static bool item_stats_valid(const Item *item) {
     return !item->isUsable;
 }
 
+/**
+ * @brief Выполняет проверку main для автоматического тестирования проекта.
+ */
 int main(void) {
     /* Одинаковый seed и этаж должны давать одинаковую добычу. */
     unsigned int seedA = 12345u;
@@ -119,6 +126,21 @@ int main(void) {
     assert(chest.lootCount == 0);
     assert(looter.inventory.itemCount == lootCount);
     assert(chest_open(&chest, &looter) == RESULT_ERR_INVALID_ARG);
+
+    /* При переполненном инвентаре сундук не должен открываться частично. */
+    Chest blockedChest;
+    memset(&blockedChest, 0, sizeof(blockedChest));
+    blockedChest.lootCount = 1;
+    blockedChest.loot[0] = item_create(9000, "Blocked loot", ITEM_POTION,
+                                      RARITY_COMMON, 0, 0, 5, 1, true);
+    for (int i = looter.inventory.itemCount; i < looter.inventory.capacity; ++i) {
+        Item filler = item_create(9100 + i, "Filler", ITEM_POTION,
+                                  RARITY_COMMON, 0, 0, 1, 1, true);
+        assert(inventory_add_item(&looter.inventory, &filler) == RESULT_OK);
+    }
+    assert(chest_open(&blockedChest, &looter) == RESULT_ERR_FULL);
+    assert(!blockedChest.isOpened);
+    assert(blockedChest.lootCount == 1);
 
     /* Генерация нескольких сундуков на этаже не повторяет координаты. */
     Position freePositions[10];

@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include "player.h"
 
+/**
+ * @brief Выполняет проверку main для автоматического тестирования проекта.
+ */
 int main(void) {
     Player p;
     assert(player_init(&p, "Arthur", 2, 3) == RESULT_OK);
